@@ -3,7 +3,7 @@
 // @version      1.3.0
 // @description  在学习视频中自动关闭弹幕、开启字幕
 // @author       tianfangyetan1 (mod by ChatGPT)
-// @match        https://www.bilibili.com/*
+// @match        https://*bilibili.com/*
 // @grant        GM_registerMenuCommand
 // @grant        GM_openInTab
 // @run-at       document-end
