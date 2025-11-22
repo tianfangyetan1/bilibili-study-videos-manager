@@ -110,14 +110,13 @@
       ${scope} table { width:100%; border-collapse:collapse; }
       ${scope} th, ${scope} td { border-bottom:1px solid rgba(127,127,127,.2); padding:10px; text-align:left; }
       ${scope} th { font-weight:600; }
-      ${scope} .url { word-break:break-all; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      ${scope} .url { word-break:break-all; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-decoration: underline; color: #0085A6;}
       ${scope} .empty { color:#888; padding:24px 0; }
       ${scope} .hint { color:#888; font-size:12px; margin:8px 0 16px; }
       ${scope} .muted{ color:#888; font-size:12px; }
       ${scope} .danger{ border-color: rgba(255,0,0,.35); background: rgba(255,0,0,.08); }
       ${scope} .right{ margin-left:auto; }
       ${scope} textarea{ width:100%; height:160px; padding:8px; border:1px solid rgba(127,127,127,.35); border-radius:10px; background:rgba(127,127,127,.05); color:inherit; }
-      ${scope} a.link { text-decoration:none; color:inherit; }
       ${scope} .bili-manager-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-left:auto; }
     `;
     container.appendChild(style);
