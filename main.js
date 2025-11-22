@@ -116,7 +116,7 @@
       ${scope} .muted{ color:#888; font-size:12px; }
       ${scope} .danger{ border-color: rgba(255,0,0,.35); background: rgba(255,0,0,.08); }
       ${scope} .right{ margin-left:auto; }
-      ${scope} .bili-manager-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-left:auto; }
+      ${scope} .bili-manager-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
       ${scope} input[type=file]{ display:none; }
     `;
     container.appendChild(style);
@@ -126,12 +126,12 @@
     panel.insertAdjacentHTML('beforeend', `
       <div class="row">
         <h1 style="margin:0">B站学习视频管理</h1>
-        <div class="bili-manager-actions">
+        <div class="bili-manager-actions right">
           <button id="back">${onClose ? '关闭' : '返回'}</button>
         </div>
       </div>
       <div class="row">
-        <input type="text" id="manual" placeholder="输入视频链接（如 https://www.bilibili.com/video/BV...）">
+        <input type="text" id="manual" placeholder="输入视频链接">
         <button id="add">添加</button>
       </div>
       <div>
@@ -140,7 +140,7 @@
           <tbody id="tbody"></tbody>
         </table>
         <div id="empty" class="empty"></div>
-        <div class="row" style="margin-top:12px; justify-content:flex-end;">
+        <div class="row" style="margin-top:12px; ">
           <div class="bili-manager-actions">
             <button id="export">导出 JSON</button>
             <button id="import">从本地 JSON 导入</button>
