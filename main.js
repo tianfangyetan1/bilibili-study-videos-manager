@@ -116,8 +116,8 @@
       ${scope} .muted{ color:#888; font-size:12px; }
       ${scope} .danger{ border-color: rgba(255,0,0,.35); background: rgba(255,0,0,.08); }
       ${scope} .right{ margin-left:auto; }
-      ${scope} textarea{ width:100%; height:160px; padding:8px; border:1px solid rgba(127,127,127,.35); border-radius:10px; background:rgba(127,127,127,.05); color:inherit; }
-      ${scope} .bili-manager-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-left:auto; }
+      ${scope} .bili-manager-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+      ${scope} input[type=file]{ display:none; }
     `;
     container.appendChild(style);
 
@@ -126,15 +126,12 @@
     panel.insertAdjacentHTML('beforeend', `
       <div class="row">
         <h1 style="margin:0">B站学习视频管理</h1>
-        <div class="bili-manager-actions">
-          <button id="export">导出 JSON</button>
-          <button id="import">从下方 JSON 导入</button>
-          <button id="clear" class="danger">清空全部</button>
+        <div class="bili-manager-actions right">
           <button id="back">${onClose ? '关闭' : '返回'}</button>
         </div>
       </div>
       <div class="row">
-        <input type="text" id="manual" placeholder="输入视频链接（如 https://www.bilibili.com/video/BV...）">
+        <input type="text" id="manual" placeholder="输入视频链接">
         <button id="add">添加</button>
       </div>
       <div>
@@ -143,9 +140,15 @@
           <tbody id="tbody"></tbody>
         </table>
         <div id="empty" class="empty"></div>
+        <div class="row" style="margin-top:12px; ">
+          <div class="bili-manager-actions">
+            <button id="export">导出 JSON</button>
+            <button id="import">从本地 JSON 导入</button>
+            <button id="clear" class="danger">清空全部</button>
+          </div>
+        </div>
       </div>
-      <h3>导入 / 导出</h3>
-      <textarea id="box" placeholder='["https://www.bilibili.com/video/BV...","https://www.bilibili.com/video/BV..."]'></textarea>
+      <input type="file" id="file" accept="application/json">
     `);
     container.appendChild(panel);
 
@@ -165,8 +168,7 @@
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td><a class="url link" href="${url}" target="_blank" rel="noopener noreferrer">${url}</a></td>
-          <td><button data-act="open">打开</button> <button data-act="del">移除</button></td>`;
-        tr.querySelector('[data-act="open"]').onclick = () => window.open(url, '_blank');
+          <td><button data-act="del">移除</button></td>`;
         tr.querySelector('[data-act="del"]').onclick = () => { saveWhitelist(loadWhitelist().filter(x => x !== url)); renderList(); };
         tbody.appendChild(tr);
       }
@@ -179,15 +181,31 @@
       if (!list.includes(k)) { list.push(k); saveWhitelist(list); renderList(); }
       $('#manual').value = '';
     };
-    $('#export').onclick = () => { $('#box').value = JSON.stringify(loadWhitelist(), null, 2); };
-    $('#import').onclick = () => {
+    const fileInput = $('#file');
+    $('#export').onclick = () => {
+      const content = JSON.stringify(loadWhitelist(), null, 2);
+      const blob = new Blob([content], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'bilibili-study-videos.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    };
+
+    $('#import').onclick = () => fileInput.click();
+    fileInput.onchange = async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
       try {
-        const a = JSON.parse($('#box').value);
+        const text = await file.text();
+        const a = JSON.parse(text);
         if (!Array.isArray(a)) throw 0;
         const merged = Array.from(new Set([...loadWhitelist(), ...a.map(keyOf).filter(Boolean)]));
         saveWhitelist(merged);
         renderList(); alert('导入完成，已自动处理重复项');
-      } catch { alert('JSON 格式不正确，请参考示例格式后重试'); }
+      } catch { alert('JSON 格式不正确，请提供包含数组的 JSON 文件'); }
+      fileInput.value = '';
     };
     $('#clear').onclick = () => {
       if (confirm('确定要清空全部视频链接吗？此操作不可撤销。')) { saveWhitelist([]); renderList(); }
