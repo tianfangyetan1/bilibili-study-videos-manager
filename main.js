@@ -76,51 +76,66 @@
    * 管理页
    ***********************/
   function openManagerTab() {
-    // 打开同域页面，便于直接读写 bilibili.com 的 localStorage
-    GM_openInTab(`https://www.bilibili.com/?${MANAGER_FLAG}`, { active: true, insert: true });
+    showManagerModal();
   }
 
-  function renderManagerPage() {
-    // 清空页面渲染管理UI
+  function renderManagerPageStandalone() {
     document.head.innerHTML = '';
     document.body.innerHTML = '';
 
+    const wrapper = document.createElement('div');
+    wrapper.style.padding = '24px';
+    document.body.appendChild(wrapper);
+
+    buildManagerContent(wrapper, {
+      scopeSelector: 'body',
+      onClose: () => history.length > 1 ? history.back() : (location.href = 'https://www.bilibili.com/'),
+    });
+  }
+
+  function buildManagerContent(container, { onClose, scopeSelector = '' } = {}) {
+    container.innerHTML = '';
+
+    const scope = scopeSelector || ':root';
+
     const style = document.createElement('style');
     style.textContent = `
-      :root { color-scheme: light dark; }
-      body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC","Hiragino Sans GB","Microsoft YaHei", sans-serif; margin:0; padding:24px; }
-      h1 { font-size:20px; margin:0 0 12px; }
-      .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:8px 0 16px; }
-      input[type=text]{ flex:1; padding:8px 10px; border:1px solid rgba(127,127,127,.35); border-radius:10px; }
-      button { padding:8px 12px; border-radius:10px; border:1px solid rgba(127,127,127,.4); background:rgba(127,127,127,.08); cursor:pointer; }
-      button:hover{ filter:brightness(1.05); }
-      table { width:100%; border-collapse:collapse; }
-      th, td { border-bottom:1px solid rgba(127,127,127,.2); padding:10px; text-align:left; }
-      th { font-weight:600; }
-      .url { word-break:break-all; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-      .empty { color:#888; padding:24px 0; }
-      .hint { color:#888; font-size:12px; margin:8px 0 16px; }
-      .muted{ color:#888; font-size:12px; }
-      .danger{ border-color: rgba(255,0,0,.35); background: rgba(255,0,0,.08); }
-      .right{ margin-left:auto; }
-      textarea{ width:100%; height:160px; padding:8px; border:1px solid rgba(127,127,127,.35); border-radius:10px; }
-      a.link { text-decoration:none; }
+      ${scope} { color-scheme: light dark; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC","Hiragino Sans GB","Microsoft YaHei", sans-serif; }
+      ${scope} .bili-manager-panel { background: var(--bili-manager-bg, #fff); color: inherit; border-radius:12px; padding:24px; box-shadow:0 10px 45px rgba(0,0,0,.18); max-height:90vh; overflow:auto; }
+      ${scope} h1 { font-size:20px; margin:0 0 12px; }
+      ${scope} .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:8px 0 16px; }
+      ${scope} input[type=text]{ flex:1; padding:8px 10px; border:1px solid rgba(127,127,127,.35); border-radius:10px; background:rgba(127,127,127,.05); color:inherit; }
+      ${scope} button { padding:8px 12px; border-radius:10px; border:1px solid rgba(127,127,127,.4); background:rgba(127,127,127,.08); cursor:pointer; color:inherit; }
+      ${scope} button:hover{ filter:brightness(1.05); }
+      ${scope} table { width:100%; border-collapse:collapse; }
+      ${scope} th, ${scope} td { border-bottom:1px solid rgba(127,127,127,.2); padding:10px; text-align:left; }
+      ${scope} th { font-weight:600; }
+      ${scope} .url { word-break:break-all; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-decoration: underline; color: #0085A6;}
+      ${scope} .empty { color:#888; padding:24px 0; }
+      ${scope} .hint { color:#888; font-size:12px; margin:8px 0 16px; }
+      ${scope} .muted{ color:#888; font-size:12px; }
+      ${scope} .danger{ border-color: rgba(255,0,0,.35); background: rgba(255,0,0,.08); }
+      ${scope} .right{ margin-left:auto; }
+      ${scope} textarea{ width:100%; height:160px; padding:8px; border:1px solid rgba(127,127,127,.35); border-radius:10px; background:rgba(127,127,127,.05); color:inherit; }
+      ${scope} .bili-manager-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-left:auto; }
     `;
-    document.head.appendChild(style);
+    container.appendChild(style);
 
-    const root = document.createElement('div');
-    document.body.appendChild(root);
-
-    root.insertAdjacentHTML('beforeend', `
-      <h1>B站学习视频管理</h1>
+    const panel = document.createElement('div');
+    panel.className = 'bili-manager-panel';
+    panel.insertAdjacentHTML('beforeend', `
+      <div class="row">
+        <h1 style="margin:0">B站学习视频管理</h1>
+        <div class="bili-manager-actions">
+          <button id="export">导出 JSON</button>
+          <button id="import">从下方 JSON 导入</button>
+          <button id="clear" class="danger">清空全部</button>
+          <button id="back">${onClose ? '关闭' : '返回'}</button>
+        </div>
+      </div>
       <div class="row">
         <input type="text" id="manual" placeholder="输入视频链接（如 https://www.bilibili.com/video/BV...）">
         <button id="add">添加</button>
-        <div class="right"></div>
-        <button id="export">导出 JSON</button>
-        <button id="import">从下方 JSON 导入</button>
-        <button id="clear" class="danger">清空全部</button>
-        <button id="back">返回</button>
       </div>
       <div>
         <table>
@@ -132,8 +147,9 @@
       <h3>导入 / 导出</h3>
       <textarea id="box" placeholder='["https://www.bilibili.com/video/BV...","https://www.bilibili.com/video/BV..."]'></textarea>
     `);
+    container.appendChild(panel);
 
-    const $ = s => document.querySelector(s);
+    const $ = s => panel.querySelector(s);
 
     function keyOf(u) {
       try { return normalizeUrl(u); } catch { return ''; }
@@ -176,9 +192,34 @@
     $('#clear').onclick = () => {
       if (confirm('确定要清空全部视频链接吗？此操作不可撤销。')) { saveWhitelist([]); renderList(); }
     };
-    $('#back').onclick = () => history.length > 1 ? history.back() : (location.href = 'https://www.bilibili.com/');
+    $('#back').onclick = () => {
+      if (onClose) { onClose(); }
+      else { history.length > 1 ? history.back() : (location.href = 'https://www.bilibili.com/'); }
+    };
 
     renderList();
+  }
+
+  function showManagerModal() {
+    const existing = document.getElementById('bili-study-manager-modal');
+    if (existing) { existing.remove(); }
+
+    const overlay = document.createElement('div');
+    overlay.id = 'bili-study-manager-modal';
+    overlay.style.cssText = 'position:fixed;z-index:2147483647;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;';
+
+    const modal = document.createElement('div');
+    modal.style.cssText = 'width: min(1040px, 96vw);max-height:90vh;overflow:auto;background:transparent;color:inherit;';
+    overlay.appendChild(modal);
+
+    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+
+    buildManagerContent(modal, {
+      onClose: () => overlay.remove(),
+      scopeSelector: '#bili-study-manager-modal',
+    });
+
+    document.body.appendChild(overlay);
   }
 
   /***********************
@@ -311,7 +352,7 @@
    * 管理页入口
    ***********************/
   if (location.search.includes(MANAGER_FLAG) || location.hash.includes('bili_sub_whitelist_manager')) {
-    renderManagerPage();
+    renderManagerPageStandalone();
     return;
   }
 
