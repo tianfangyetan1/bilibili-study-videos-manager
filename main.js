@@ -3,7 +3,7 @@
 // @version      1.3.0
 // @description  在学习视频中自动关闭弹幕、开启字幕
 // @author       tianfangyetan1 (mod by ChatGPT)
-// @match        https://*bilibili.com/*
+// @match        https://*.bilibili.com/*
 // @grant        GM_registerMenuCommand
 // @grant        GM_openInTab
 // @run-at       document-end
@@ -57,7 +57,7 @@
       el.style.cssText = 'position:fixed;z-index:2147483647;left:50%;top:12%;transform:translateX(-50%);padding:8px 12px;border-radius:10px;background:rgba(0,0,0,.75);color:#fff;font-size:14px';
       document.body.appendChild(el);
       setTimeout(() => el.remove(), ms);
-    } catch {}
+    } catch { }
   }
 
   const isVisible = (el) => {
@@ -67,6 +67,10 @@
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0;
   };
+
+  function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
 
   /***********************
    * 管理页
@@ -109,7 +113,7 @@
 
     root.insertAdjacentHTML('beforeend', `
       <h1>B站学习视频管理</h1>
-      <div class="hint">白名单按视频基础链接（移除 ?、#）匹配；命中后进入或切P 会自动开字幕并关闭弹幕。</div>
+      <div class="hint">按视频基础链接（移除 ?、#）匹配；命中后进入或切P，会自动开字幕并关闭弹幕。</div>
       <div class="row">
         <input type="text" id="manual" placeholder="输入视频链接（如 https://www.bilibili.com/video/BV...）">
         <button id="add">添加</button>
@@ -121,7 +125,7 @@
       </div>
       <div>
         <table>
-          <thead><tr><th style="width:60%">视频链接（基础）</th><th>操作</th></tr></thead>
+          <thead><tr><th style="width:60%">视频</th><th>操作</th></tr></thead>
           <tbody id="tbody"></tbody>
         </table>
         <div id="empty" class="empty"></div>
@@ -194,32 +198,44 @@
     );
   }
 
-  function clickSubtitle() {
+  async function clickSubtitle() {
     const menuBtn = document.querySelector('.bpx-player-ctrl-subtitle');
     if (!menuBtn) {
       const btn = querySubtitleBtn();
-      if (btn) btn.click();
-      else console.warn('[B站自动字幕] 未找到字幕菜单按钮');
-      return;
+      if (btn) {
+        btn.click();
+      }
+      else {
+        console.warn('[B站学习视频管理] 未找到字幕菜单按钮');
+        return false;
+      }
     }
+
     const panel = document.querySelector('.bpx-player-ctrl-subtitle-box');
     if (!panel || panel.style.display === 'none') {
       menuBtn.click();
     }
-    setTimeout(() => {
-      const langItem = document.querySelector('.bpx-player-ctrl-subtitle-language-item[data-lan]');
-      if (langItem) langItem.click();
-      else console.warn('[B站自动字幕] 菜单里未找到语言选项');
-    }, 150);
+
+    sleep(150)
+
+    const langItem = document.querySelector('.bpx-player-ctrl-subtitle-language-item[data-lan]');
+    if (langItem) {
+      langItem.click();
+      return true
+    }
+    else {
+      console.warn('[B站学习视频管理] 菜单里未找到语言选项');
+      return false
+    }
   }
 
   /***********************
    * 弹幕：仅用两个元素判定；点击 checkbox 执行切换
    ***********************/
-  // 状态判定（按你的要求）
+  // 状态判定
   function readDanmakuState() {
     const banner = document.querySelector('.bpx-player-dm-wrap');
-    const input  = document.querySelector('.bpx-player-dm-input');
+    const input = document.querySelector('.bpx-player-dm-input');
     const bannerClosed = !!(banner && isVisible(banner) && /已关闭弹幕/.test(banner.textContent || ''));
     const inputVisible = !!(input && isVisible(input));
     if (bannerClosed) return 'off';
@@ -236,7 +252,7 @@
     const getClickTargets = () => {
       const arr = [];
       const checkbox = document.querySelector('.bpx-player-dm-switch .bui-danmaku-switch-input')
-                    || document.querySelector('.bpx-player-dm-root .bui-danmaku-switch-input');
+        || document.querySelector('.bpx-player-dm-root .bui-danmaku-switch-input');
       if (checkbox) arr.push(checkbox);
       return arr
     };
@@ -309,20 +325,32 @@
   async function onEnterOrChangeP(reason = 'enter') {
     const white = isWhitelisted();
 
-    // 1) 字幕：仅白名单自动开
-    if (white) {
-      setTimeout(clickSubtitle, reason === 'enter' ? 2000 : 1000);
-    }
+    let count = 0;
+    let subtitleChecked = false;
 
-    // 2) 弹幕：白名单→关；非白名单→若关则开
-    if (white) {
-      setTimeout(() => { ensureDanmaku(false); }, 5000);
-    } else {
-      setTimeout(async () => {
+    const check = setInterval(async () => {
+      count++;
+      if (count >= 8) {
+        clearInterval(check);
+      }
+
+      // 1) 字幕：仅白名单自动开
+      if (white && !subtitleChecked) {
+        subtitleChecked = await clickSubtitle();
+      }
+
+      // 2) 弹幕：白名单→关；非白名单→若关则开
+      if (white) {
+        ensureDanmaku(false);
+      } else {
         const s = readDanmakuState();
-        if (s === 'off' || s === 'unknown') await ensureDanmaku(true);
-      }, 5000);
-    }
+        if (s === 'off' || s === 'unknown') {
+          ensureDanmaku(true);
+        }
+      }
+
+      console.log("字幕状态:", subtitleChecked, "; 弹幕状态:", readDanmakuState())
+    }, 800);
   }
 
   // 首次进入
@@ -336,6 +364,6 @@
       lastP = nowP;
       onEnterOrChangeP('pchange');
     }
-  }, 800);
+  }, 1000);
 
 })();
