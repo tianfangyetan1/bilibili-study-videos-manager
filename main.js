@@ -113,7 +113,6 @@
 
     root.insertAdjacentHTML('beforeend', `
       <h1>B站学习视频管理</h1>
-      <div class="hint">按视频基础链接（移除 ?、#）匹配；命中后进入或切P，会自动开字幕并关闭弹幕。</div>
       <div class="row">
         <input type="text" id="manual" placeholder="输入视频链接（如 https://www.bilibili.com/video/BV...）">
         <button id="add">添加</button>
@@ -131,7 +130,6 @@
         <div id="empty" class="empty"></div>
       </div>
       <h3>导入 / 导出</h3>
-      <div class="muted">存储键：${LS_KEY}</div>
       <textarea id="box" placeholder='["https://www.bilibili.com/video/BV...","https://www.bilibili.com/video/BV..."]'></textarea>
     `);
 
@@ -146,7 +144,7 @@
       const empty = $('#empty');
       tbody.innerHTML = '';
       empty.textContent = '';
-      if (!list.length) { empty.textContent = '（白名单为空，点击上方“添加”录入链接）'; return; }
+      if (!list.length) { empty.textContent = '（视频列表为空，点击上方“添加”录入链接）'; return; }
       for (const url of list) {
         const tr = document.createElement('tr');
         tr.innerHTML = `
@@ -176,7 +174,7 @@
       } catch { alert('JSON 格式不正确，请参考示例格式后重试'); }
     };
     $('#clear').onclick = () => {
-      if (confirm('确定要清空全部白名单链接吗？此操作不可撤销。')) { saveWhitelist([]); renderList(); }
+      if (confirm('确定要清空全部视频链接吗？此操作不可撤销。')) { saveWhitelist([]); renderList(); }
     };
     $('#back').onclick = () => history.length > 1 ? history.back() : (location.href = 'https://www.bilibili.com/');
 
@@ -290,7 +288,7 @@
    ***********************/
   if (IS_TOP) {
     // 防抖，避免极端情况下连续触发
-    GM_registerMenuCommand('查看白名单列表', (() => {
+    GM_registerMenuCommand('查看视频列表', (() => {
       let locked = false;
       return () => {
         if (locked) return;
@@ -300,11 +298,11 @@
     })());
 
     if (isVideoPage()) {
-      GM_registerMenuCommand('添加当前视频到白名单', () => {
+      GM_registerMenuCommand('将当前视频标记为学习视频', () => {
         const base = currentBaseUrl();
         const list = loadWhitelist();
-        if (list.includes(base)) toast('该视频已经在白名单中：' + base);
-        else { list.push(base); saveWhitelist(list); toast('已加入白名单，后续将自动管理字幕与弹幕：' + base); }
+        if (list.includes(base)) toast('该视频已经标记');
+        else { list.push(base); saveWhitelist(list); toast('添加成功'); }
       });
     }
   }
@@ -334,12 +332,12 @@
         clearInterval(check);
       }
 
-      // 1) 字幕：仅白名单自动开
+      // 1) 字幕：仅学习视频自动开
       if (white && !subtitleChecked) {
         subtitleChecked = await clickSubtitle();
       }
 
-      // 2) 弹幕：白名单→关；非白名单→若关则开
+      // 2) 弹幕：学习视频→关；非学习视频→开
       if (white) {
         ensureDanmaku(false);
       } else {
