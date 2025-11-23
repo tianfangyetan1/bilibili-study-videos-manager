@@ -5,7 +5,6 @@
 // @author       tianfangyetan1 (mod by ChatGPT)
 // @match        https://*.bilibili.com/*
 // @grant        GM_registerMenuCommand
-// @grant        GM_openInTab
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @run-at       document-end
