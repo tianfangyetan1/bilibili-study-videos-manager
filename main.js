@@ -5,7 +5,8 @@
 // @author       tianfangyetan1 (mod by ChatGPT)
 // @match        https://*.bilibili.com/*
 // @grant        GM_registerMenuCommand
-// @grant        GM_openInTab
+// @grant        GM_getValue
+// @grant        GM_setValue
 // @run-at       document-end
 // @license      MIT
 // @noframes
@@ -38,13 +39,14 @@
 
   function loadWhitelist() {
     try {
-      const raw = localStorage.getItem(LS_KEY);
-      const a = raw ? JSON.parse(raw) : [];
-      return Array.isArray(a) ? a : [];
+      const raw = GM_getValue(LS_KEY, '[]');
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      return Array.isArray(parsed) ? parsed : [];
     } catch { return []; }
   }
   function saveWhitelist(list) {
-    localStorage.setItem(LS_KEY, JSON.stringify(Array.from(new Set(list.filter(Boolean)))));
+    const normalized = Array.from(new Set(list.filter(Boolean)));
+    GM_setValue(LS_KEY, JSON.stringify(normalized));
   }
   function isWhitelisted(base = currentBaseUrl()) {
     return loadWhitelist().includes(base);
