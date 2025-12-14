@@ -24,7 +24,6 @@
   const NEED_SHIFT = false;
 
   const LS_KEY = 'bili_auto_sub_whitelist_v1';
-  const MANAGER_FLAG = 'bili_sub_whitelist_manager=1';
 
   const isVideoPage = () => /^\/(video|list)\//.test(location.pathname);
 
@@ -79,20 +78,6 @@
    ***********************/
   function openManagerTab() {
     showManagerModal();
-  }
-
-  function renderManagerPageStandalone() {
-    document.head.innerHTML = '';
-    document.body.innerHTML = '';
-
-    const wrapper = document.createElement('div');
-    wrapper.style.padding = '24px';
-    document.body.appendChild(wrapper);
-
-    buildManagerContent(wrapper, {
-      scopeSelector: 'body',
-      onClose: () => history.length > 1 ? history.back() : (location.href = 'https://www.bilibili.com/'),
-    });
   }
 
   function buildManagerContent(container, { onClose, scopeSelector = '' } = {}) {
@@ -366,14 +351,6 @@
         else { list.push(base); saveWhitelist(list); toast('添加成功'); }
       });
     }
-  }
-
-  /***********************
-   * 管理页入口
-   ***********************/
-  if (location.search.includes(MANAGER_FLAG) || location.hash.includes('bili_sub_whitelist_manager')) {
-    renderManagerPageStandalone();
-    return;
   }
 
   /***********************
