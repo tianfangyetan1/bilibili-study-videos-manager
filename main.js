@@ -88,7 +88,6 @@
     const style = document.createElement('style');
     style.textContent = `
       ${scope} { color-scheme: light dark; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC","Hiragino Sans GB","Microsoft YaHei", sans-serif; }
-      ${scope} .bili-manager-panel { background: var(--bili-manager-bg, #fff); color: inherit; border-radius:12px; padding:24px; box-shadow:0 10px 45px rgba(0,0,0,.18); max-height:90vh; overflow:auto; }
       ${scope} h1 { font-size:20px; margin:0 0 12px; }
       ${scope} .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:8px 0 16px; }
       ${scope} input[type=text]{ flex:1; padding:8px 10px; border:1px solid rgba(127,127,127,.35); border-radius:10px; background:rgba(127,127,127,.05); color:inherit; }
@@ -214,7 +213,7 @@
     overlay.style.cssText = 'position:fixed;z-index:2147483647;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;';
 
     const modal = document.createElement('div');
-    modal.style.cssText = 'width: min(1040px, 96vw);max-height:90vh;overflow:auto;background:transparent;color:inherit;';
+    modal.style.cssText = 'background: var(--bili-manager-bg, #fff); color: inherit; border-radius:12px; padding:24px; box-shadow:0 10px 45px rgba(0,0,0,.18);width: min(1040px, 96vw); max-height:90vh; overflow:auto; ';
     overlay.appendChild(modal);
 
     overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
