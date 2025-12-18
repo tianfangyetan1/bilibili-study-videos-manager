@@ -20,9 +20,6 @@
    ***********************/
   const IS_TOP = window === window.top;
 
-  const KEY = 'KeyC';
-  const NEED_SHIFT = false;
-
   const LS_KEY = 'bili_auto_sub_whitelist_v1';
 
   const isVideoPage = () => /^\/(video|list)\//.test(location.pathname);
@@ -317,16 +314,6 @@
     console.warn('[B站弹幕] ensureDanmaku 未达到目标:', target, '当前=', readDanmakuState());
     return readDanmakuState() === target;
   }
-
-  /***********************
-   * 快捷键：按 C 手动开字幕
-   ***********************/
-  document.addEventListener('keydown', e => {
-    const inInput = /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '');
-    if (!inInput && e.code === KEY && e.shiftKey === NEED_SHIFT && !e.repeat) {
-      clickSubtitle();
-    }
-  });
 
   /***********************
    * 菜单：仅顶层注册（避免重复打开）
