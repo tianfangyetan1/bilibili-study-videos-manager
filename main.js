@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         B站学习视频管理
-// @version      1.3.0
+// @version      1.4.0
 // @description  在学习视频中自动关闭弹幕、开启字幕
 // @author       tianfangyetan1 (mod by ChatGPT)
 // @match        https://*.bilibili.com/*
@@ -22,23 +22,31 @@
 
 	const LS_KEY = 'bili_auto_sub_whitelist_v1';
 
-	function normalizeEntry(raw, keyFn) {
-		const keyOf = keyFn || ((u) => normalizeUrl(u));
-		const result = { url: '', targetEpisode: undefined };
+        function normalizeEntry(raw, keyFn) {
+                const keyOf = keyFn || ((u) => normalizeUrl(u));
+                const result = { url: '', targetEpisode: undefined, title: undefined, upName: undefined };
 
-		if (typeof raw === 'string') {
-			result.url = keyOf(raw);
-		} else if (raw && typeof raw === 'object') {
-			result.url = keyOf(raw.url || raw.link || raw.href || '');
-			const t = raw.targetEpisode ?? raw.target ?? raw.target_p;
-			const parsed = Number(t);
-			if (Number.isFinite(parsed) && parsed > 0) {
-				result.targetEpisode = Math.floor(parsed);
-			}
-		}
+                if (typeof raw === 'string') {
+                        result.url = keyOf(raw);
+                } else if (raw && typeof raw === 'object') {
+                        result.url = keyOf(raw.url || raw.link || raw.href || '');
+                        const t = raw.targetEpisode ?? raw.target ?? raw.target_p;
+                        const parsed = Number(t);
+                        if (Number.isFinite(parsed) && parsed > 0) {
+                                result.targetEpisode = Math.floor(parsed);
+                        }
 
-		return result.url ? result : null;
-	}
+                        const normalizeText = (value) => {
+                                const text = typeof value === 'string' ? value.trim() : '';
+                                return text || undefined;
+                        };
+
+                        result.title = normalizeText(raw.title ?? raw.videoTitle ?? raw.name);
+                        result.upName = normalizeText(raw.upName ?? raw.author ?? raw.uploader);
+                }
+
+                return result.url ? result : null;
+        }
 
 	function normalizeList(list, keyFn) {
 		const arr = Array.isArray(list) ? list : [];
@@ -46,17 +54,23 @@
 		for (const item of arr) {
 			const entry = normalizeEntry(item, keyFn);
 			if (!entry) continue;
-			if (!map.has(entry.url)) {
-				map.set(entry.url, entry);
-			} else {
-				const existing = map.get(entry.url);
-				if (entry.targetEpisode && !existing.targetEpisode) {
-					existing.targetEpisode = entry.targetEpisode;
-				}
-			}
-		}
-		return Array.from(map.values());
-	}
+                        if (!map.has(entry.url)) {
+                                map.set(entry.url, entry);
+                        } else {
+                                const existing = map.get(entry.url);
+                                if (entry.targetEpisode && !existing.targetEpisode) {
+                                        existing.targetEpisode = entry.targetEpisode;
+                                }
+                                if (entry.title && !existing.title) {
+                                        existing.title = entry.title;
+                                }
+                                if (entry.upName && !existing.upName) {
+                                        existing.upName = entry.upName;
+                                }
+                        }
+                }
+                return Array.from(map.values());
+        }
 
 	const isVideoPage = () => /^\/(video|list)\//.test(location.pathname);
 
@@ -89,11 +103,11 @@
 		return !!getWhitelistEntry(base);
 	}
 
-	function toast(msg, ms = 1500) {
-		try {
-			const el = document.createElement('div');
-			el.textContent = msg;
-			el.style.cssText = 'position:fixed;z-index:2147483647;left:50%;top:12%;transform:translateX(-50%);padding:8px 12px;border-radius:10px;background:rgba(0,0,0,.75);color:#fff;font-size:14px';
+        function toast(msg, ms = 1500) {
+                try {
+                        const el = document.createElement('div');
+                        el.textContent = msg;
+                        el.style.cssText = 'position:fixed;z-index:2147483647;left:50%;top:12%;transform:translateX(-50%);padding:8px 12px;border-radius:10px;background:rgba(0,0,0,.75);color:#fff;font-size:14px';
 			document.body.appendChild(el);
 			setTimeout(() => el.remove(), ms);
 		} catch { }
@@ -107,9 +121,20 @@
 		return r.width > 0 && r.height > 0;
 	};
 
-	function sleep(ms) {
-		return new Promise(resolve => setTimeout(resolve, ms));
-	}
+        function sleep(ms) {
+                return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function getCurrentVideoMeta() {
+                const pickText = (selector) => {
+                        const text = document.querySelector(selector)?.innerText?.trim();
+                        return text || undefined;
+                };
+                return {
+                        title: pickText('.video-title'),
+                        upName: pickText('.up-name'),
+                };
+        }
 
 	/***********************
 	 * 管理页
@@ -140,9 +165,11 @@
       ${scope} input[type=file]{ display:none; }
       ${scope} .current-video {background-color: #0085a617}
       ${scope} .tag { background-color: #0085A6; color: white; padding: 4px 6px; border-radius: 6px; margin-right: 8px; }
-			${scope} .bili-manager-panel input[type='number'] { width: 120px; background-color: rgba(127,127,127,.05); border: 1px solid rgba(127,127,127,.4); padding: 8px 10px; border-radius: 10px; }
+      ${scope} .title { font-weight: 600; margin-bottom: 4px; }
+      ${scope} .up-name { font-weight: 600; color: #0085A6; }
+                        ${scope} .bili-manager-panel input[type='number'] { width: 120px; background-color: rgba(127,127,127,.05); border: 1px solid rgba(127,127,127,.4); padding: 8px 10px; border-radius: 10px; }
     `;
-		container.appendChild(style);
+                container.appendChild(style);
 
 		const panel = document.createElement('div');
 		panel.className = 'bili-manager-panel';
@@ -159,7 +186,7 @@
       </div>
       <div>
         <table>
-          <thead><tr><th style="width:55%">视频</th><th style="width:23%">目标观看集数</th><th>操作</th></tr></thead>
+          <thead><tr><th style="width:46%">视频</th><th style="width:24%">UP 主</th><th style="width:18%">目标观看集数</th><th>操作</th></tr></thead>
           <tbody id="tbody"></tbody>
         </table>
         <div id="empty" class="empty"></div>
@@ -184,30 +211,70 @@
 			tbody.innerHTML = '';
 			empty.textContent = '';
 			if (!list.length) { empty.textContent = '（视频列表为空，点击上方“添加”录入链接）'; return; }
-			for (const { url, targetEpisode } of list) {
-				const tr = document.createElement('tr');
-				let tag = ''
-				if (url === currentBaseUrl()) {
-					tr.classList.add('current-video')
-					tag = `<span class="tag">当前</span>`
-				}
-				tr.innerHTML = `
-          <td>${tag}<a class="url link" href="${url}" target="_blank" rel="noopener noreferrer">${url}</a></td>
-          <td><input data-act="target" type="number" min="1" placeholder="未设置" value="${targetEpisode ?? ''}"></td>
-          <td><button data-act="del">移除</button></td>`;
-				tr.querySelector('[data-act="del"]').onclick = () => { saveWhitelist(loadWhitelist().filter(x => x.url !== url)); renderList(); };
-				const targetInput = tr.querySelector('[data-act="target"]');
-				targetInput.onchange = () => {
-					const val = targetInput.value.trim();
-					const parsed = Number(val);
-					const newTarget = val === '' || !Number.isFinite(parsed) || parsed <= 0 ? undefined : Math.floor(parsed);
-					const list = loadWhitelist().map(item => item.url === url ? { ...item, targetEpisode: newTarget } : item);
-					saveWhitelist(list);
-					renderList();
-				};
-				tbody.appendChild(tr);
-			}
-		}
+                        for (const { url, targetEpisode, title, upName } of list) {
+                                const tr = document.createElement('tr');
+                                let tag = ''
+                                if (url === currentBaseUrl()) {
+                                        tr.classList.add('current-video')
+                                        tag = `<span class="tag">当前</span>`
+                                }
+
+                                const videoTd = document.createElement('td');
+                                const metaRow = document.createElement('div');
+                                metaRow.style.display = 'flex';
+                                metaRow.style.alignItems = 'center';
+                                if (tag) { metaRow.insertAdjacentHTML('beforeend', tag); }
+                                const titleEl = document.createElement('div');
+                                titleEl.className = 'title';
+                                titleEl.textContent = title || '（未记录标题）';
+                                metaRow.appendChild(titleEl);
+                                videoTd.appendChild(metaRow);
+                                const link = document.createElement('a');
+                                link.className = 'url link';
+                                link.href = url;
+                                link.target = '_blank';
+                                link.rel = 'noopener noreferrer';
+                                link.textContent = url;
+                                videoTd.appendChild(link);
+
+                                const upTd = document.createElement('td');
+                                const upText = document.createElement('div');
+                                upText.className = 'up-name';
+                                upText.textContent = upName || '（未记录）';
+                                upTd.appendChild(upText);
+
+                                const targetTd = document.createElement('td');
+                                const targetInput = document.createElement('input');
+                                targetInput.dataset.act = 'target';
+                                targetInput.type = 'number';
+                                targetInput.min = '1';
+                                targetInput.placeholder = '未设置';
+                                targetInput.value = targetEpisode ?? '';
+                                targetTd.appendChild(targetInput);
+
+                                const actionTd = document.createElement('td');
+                                const delBtn = document.createElement('button');
+                                delBtn.dataset.act = 'del';
+                                delBtn.textContent = '移除';
+                                actionTd.appendChild(delBtn);
+
+                                tr.appendChild(videoTd);
+                                tr.appendChild(upTd);
+                                tr.appendChild(targetTd);
+                                tr.appendChild(actionTd);
+
+                                delBtn.onclick = () => { saveWhitelist(loadWhitelist().filter(x => x.url !== url)); renderList(); };
+                                targetInput.onchange = () => {
+                                        const val = targetInput.value.trim();
+                                        const parsed = Number(val);
+                                        const newTarget = val === '' || !Number.isFinite(parsed) || parsed <= 0 ? undefined : Math.floor(parsed);
+                                        const list = loadWhitelist().map(item => item.url === url ? { ...item, targetEpisode: newTarget } : item);
+                                        saveWhitelist(list);
+                                        renderList();
+                                };
+                                tbody.appendChild(tr);
+                        }
+                }
 
 		$('#add').onclick = () => {
 			const k = (() => { try { return normalizeUrl($('#manual').value.trim()); } catch { return ''; } })();
@@ -507,15 +574,27 @@
 			};
 		})());
 
-		if (isVideoPage()) {
-			GM_registerMenuCommand('将当前视频标记为学习视频', () => {
-				const base = currentBaseUrl();
-				const list = loadWhitelist();
-				if (list.some(item => item.url === base)) toast('该视频已经标记');
-				else { list.push({ url: base }); saveWhitelist(list); toast('添加成功'); }
-			});
-		}
-	}
+                if (isVideoPage()) {
+                        GM_registerMenuCommand('将当前视频标记为学习视频', () => {
+                                const base = currentBaseUrl();
+                                const meta = getCurrentVideoMeta();
+                                const list = loadWhitelist();
+                                const existing = list.find(item => item.url === base);
+                                if (existing) {
+                                        let updated = false;
+                                        if (!existing.title && meta.title) { existing.title = meta.title; updated = true; }
+                                        if (!existing.upName && meta.upName) { existing.upName = meta.upName; updated = true; }
+                                        if (updated) { saveWhitelist(list); toast('已更新视频信息'); }
+                                        else { toast('该视频已经标记'); }
+                                }
+                                else {
+                                        list.push({ url: base, ...meta });
+                                        saveWhitelist(list);
+                                        toast('添加成功');
+                                }
+                        });
+                }
+        }
 
 	/***********************
 	 * 页面逻辑：进入/切P 时执行
