@@ -630,14 +630,14 @@
 				if (list.some(item => item.url === base)) toast('该视频已经标记');
 				else { list.push({ url: base }); saveWhitelist(list); toast('添加成功'); }
 			});
-			GM_registerMenuCommand('将当前UP主标记为学习博主', () => {
+			GM_registerMenuCommand('将当前UP主标记为学习区UP主', () => {
 				const info = getCurrentUpInfo();
 				if (!info) return toast('未获取到UP主信息');
 				const list = loadStudyUps();
 				if (list.some(item => item.uid === info.uid)) return toast('该UP主已经标记');
 				list.push(info);
 				saveStudyUps(list);
-				toast('已将当前UP主标记为学习博主');
+				toast('已将当前UP主标记为学习区 UP 主');
 			});
 		}
 	}
