@@ -374,19 +374,19 @@
 
       listItems.forEach((item) => {
         const durationText = item.querySelector('.stat-item.duration')?.textContent?.trim() || '00:00';
-        const [minutes, seconds] = durationText.split(':').map(Number);
-        const durationInSeconds = minutes * 60 + seconds;
-        totalDuration += durationInSeconds;
+        const durationNumbers = durationText.split(":").map(Number)
+        const currentSecond = durationNumbers.reduce((prev, cur) => prev * 60 + cur, 0)
+        totalDuration += currentSecond;
 
         const playingGif = item.querySelector('.playing-gif');
         if (playingGif && playingGif.style.display !== 'none') {
           foundCurrent = true;
           const video = document.querySelector('video');
           if (video) {
-            remainingTime += durationInSeconds - video.currentTime;
+            remainingTime += currentSecond - video.currentTime;
           }
         } else if (foundCurrent) {
-          remainingTime += durationInSeconds;
+          remainingTime += currentSecond;
         }
       });
 
