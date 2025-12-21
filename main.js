@@ -321,7 +321,7 @@
 			const url = URL.createObjectURL(blob);
 			const a = document.createElement('a');
 			a.href = url;
-			a.download = 'bilibili-study-data.json';
+			a.download = 'bilibili-study-videos.json';
 			a.click();
 			setTimeout(() => URL.revokeObjectURL(url), 1500);
 		};
