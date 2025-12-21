@@ -97,6 +97,8 @@
       ${scope} .right{ margin-left:auto; }
       ${scope} .bili-manager-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
       ${scope} input[type=file]{ display:none; }
+      ${scope} .current-video {background-color: #0085a617}
+      ${scope} .tag {background-color: #0085A6; color: white; padding: 3px; border-radius: 5px; margin-right: 8px;}
     `;
     container.appendChild(style);
 
@@ -145,8 +147,13 @@
       if (!list.length) { empty.textContent = '（视频列表为空，点击上方“添加”录入链接）'; return; }
       for (const url of list) {
         const tr = document.createElement('tr');
+        let tag = ''
+        if (url === currentBaseUrl()) {
+          tr.classList.add('current-video')
+          tag = `<span class="tag">当前视频</span>`
+        }
         tr.innerHTML = `
-          <td><a class="url link" href="${url}" target="_blank" rel="noopener noreferrer">${url}</a></td>
+          <td>${tag}<a class="url link" href="${url}" target="_blank" rel="noopener noreferrer">${url}</a></td>
           <td><button data-act="del">移除</button></td>`;
         tr.querySelector('[data-act="del"]').onclick = () => { saveWhitelist(loadWhitelist().filter(x => x !== url)); renderList(); };
         tbody.appendChild(tr);
