@@ -121,11 +121,11 @@
 
 		const style = document.createElement('style');
 		style.textContent = `
-      ${scope} { color-scheme: light dark; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC","Hiragino Sans GB","Microsoft YaHei", sans-serif; }
+      ${scope} { color-scheme: light dark; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC","Hiragino Sans GB","Microsoft YaHei", sans-serif; font-size: 15px; line-height: 1; }
       ${scope} h1 { font-size:20px; margin:0 0 12px; }
       ${scope} .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:8px 0 16px; }
-      ${scope} input[type=text]{ flex:1; padding:8px 10px; border:1px solid rgba(127,127,127,.35); border-radius:10px; background:rgba(127,127,127,.05); color:inherit; }
-      ${scope} button { padding:8px 12px; border-radius:10px; border:1px solid rgba(127,127,127,.4); background:rgba(127,127,127,.08); cursor:pointer; color:inherit; }
+      ${scope} input[type=text]{ flex:1; padding:8px 10px; border:1px solid rgba(127,127,127,.4); border-radius:10px; background:rgba(127,127,127,.05); color:inherit; }
+      ${scope} button { height: 36px; padding:8px 12px; border-radius:10px; border:1px solid rgba(127,127,127,.4); background:rgba(127,127,127,.08); cursor:pointer; color:inherit; }
       ${scope} button:hover{ filter:brightness(1.05); }
       ${scope} table { width:100%; border-collapse:collapse; }
       ${scope} th, ${scope} td { border-bottom:1px solid rgba(127,127,127,.2); padding:10px; text-align:left; }
@@ -134,13 +134,13 @@
       ${scope} .empty { color:#888; padding:24px 0; }
       ${scope} .hint { color:#888; font-size:12px; margin:8px 0 16px; }
       ${scope} .muted{ color:#888; font-size:12px; }
-      ${scope} .danger{ border-color: rgba(255,0,0,.35); background: rgba(255,0,0,.08); }
+      ${scope} .danger{ border-color: rgba(255,0,0,.4); background: rgba(255,0,0,.08); }
       ${scope} .right{ margin-left:auto; }
       ${scope} .bili-manager-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
       ${scope} input[type=file]{ display:none; }
       ${scope} .current-video {background-color: #0085a617}
-      ${scope} .tag {background-color: #0085A6; color: white; padding: 3px; border-radius: 5px; margin-right: 8px; }
-			${scope} .bili-manager-panel input[type='number'] {border: 1px solid rgba(127,127,127,.2); padding: 5px; border-radius: 7px;}
+      ${scope} .tag { background-color: #0085A6; color: white; padding: 4px 6px; border-radius: 6px; margin-right: 8px; }
+			${scope} .bili-manager-panel input[type='number'] { width: 120px; background-color: rgba(127,127,127,.05); border: 1px solid rgba(127,127,127,.4); padding: 8px 10px; border-radius: 10px; }
     `;
 		container.appendChild(style);
 
@@ -159,7 +159,7 @@
       </div>
       <div>
         <table>
-          <thead><tr><th style="width:55%">视频</th><th style="width:20%">目标观看集数（可选）</th><th>操作</th></tr></thead>
+          <thead><tr><th style="width:55%">视频</th><th style="width:23%">目标观看集数</th><th>操作</th></tr></thead>
           <tbody id="tbody"></tbody>
         </table>
         <div id="empty" class="empty"></div>
@@ -189,11 +189,11 @@
 				let tag = ''
 				if (url === currentBaseUrl()) {
 					tr.classList.add('current-video')
-					tag = `<span class="tag">当前视频</span>`
+					tag = `<span class="tag">当前</span>`
 				}
 				tr.innerHTML = `
           <td>${tag}<a class="url link" href="${url}" target="_blank" rel="noopener noreferrer">${url}</a></td>
-          <td><input data-act="target" type="number" min="1" placeholder="未设置" value="${targetEpisode ?? ''}" style="width:120px;"></td>
+          <td><input data-act="target" type="number" min="1" placeholder="未设置" value="${targetEpisode ?? ''}"></td>
           <td><button data-act="del">移除</button></td>`;
 				tr.querySelector('[data-act="del"]').onclick = () => { saveWhitelist(loadWhitelist().filter(x => x.url !== url)); renderList(); };
 				const targetInput = tr.querySelector('[data-act="target"]');
