@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         B站学习视频管理
-// @version      1.3.0
+// @version      1.4.0
 // @description  在学习视频中自动关闭弹幕、开启字幕
 // @author       tianfangyetan1 (mod by ChatGPT)
 // @match        https://*.bilibili.com/*
@@ -20,7 +20,8 @@
 	 ***********************/
 	const IS_TOP = window === window.top;
 
-	const LS_KEY = 'bili_auto_sub_whitelist_v1';
+        const LS_KEY = 'bili_auto_sub_whitelist_v1';
+        const UP_KEY = 'bili_study_up_list_v1';
 
 	function normalizeEntry(raw, keyFn) {
 		const keyOf = keyFn || ((u) => normalizeUrl(u));
@@ -40,25 +41,51 @@
 		return result.url ? result : null;
 	}
 
-	function normalizeList(list, keyFn) {
-		const arr = Array.isArray(list) ? list : [];
-		const map = new Map();
-		for (const item of arr) {
-			const entry = normalizeEntry(item, keyFn);
-			if (!entry) continue;
-			if (!map.has(entry.url)) {
-				map.set(entry.url, entry);
-			} else {
-				const existing = map.get(entry.url);
-				if (entry.targetEpisode && !existing.targetEpisode) {
-					existing.targetEpisode = entry.targetEpisode;
-				}
-			}
-		}
-		return Array.from(map.values());
-	}
+        function normalizeList(list, keyFn) {
+                const arr = Array.isArray(list) ? list : [];
+                const map = new Map();
+                for (const item of arr) {
+                        const entry = normalizeEntry(item, keyFn);
+                        if (!entry) continue;
+                        if (!map.has(entry.url)) {
+                                map.set(entry.url, entry);
+                        } else {
+                                const existing = map.get(entry.url);
+                                if (entry.targetEpisode && !existing.targetEpisode) {
+                                        existing.targetEpisode = entry.targetEpisode;
+                                }
+                        }
+                }
+                return Array.from(map.values());
+        }
 
-	const isVideoPage = () => /^\/(video|list)\//.test(location.pathname);
+        function normalizeUpEntry(raw) {
+                if (!raw || typeof raw !== 'object') return null;
+                const uid = String(raw.uid || '').trim();
+                const name = String(raw.name || '').trim();
+                if (!uid || !name) return null;
+                return { uid, name };
+        }
+
+        function normalizeUpList(list) {
+                const arr = Array.isArray(list) ? list : [];
+                const map = new Map();
+                for (const item of arr) {
+                        const entry = normalizeUpEntry(item);
+                        if (!entry) continue;
+                        if (!map.has(entry.uid)) {
+                                map.set(entry.uid, entry);
+                        } else {
+                                const existing = map.get(entry.uid);
+                                if (!existing.name && entry.name) {
+                                        existing.name = entry.name;
+                                }
+                        }
+                }
+                return Array.from(map.values());
+        }
+
+        const isVideoPage = () => /^\/(video|list)\//.test(location.pathname);
 
 	function normalizeUrl(u) {
 		const url = new URL(u, location.origin);
@@ -69,25 +96,55 @@
 	}
 	const currentBaseUrl = () => normalizeUrl(location.href);
 
-	function loadWhitelist() {
-		try {
-			const raw = GM_getValue(LS_KEY, '[]');
-			const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-			return normalizeList(parsed, normalizeUrl);
-		} catch { return []; }
-	}
-	function saveWhitelist(list) {
-		GM_setValue(LS_KEY, JSON.stringify(normalizeList(list, normalizeUrl)));
-	}
-	function getWhitelistEntry(base = currentBaseUrl()) {
-		try {
-			const key = normalizeUrl(base);
+        function loadWhitelist() {
+                try {
+                        const raw = GM_getValue(LS_KEY, '[]');
+                        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                        return normalizeList(parsed, normalizeUrl);
+                } catch { return []; }
+        }
+        function loadStudyUps() {
+                try {
+                        const raw = GM_getValue(UP_KEY, '[]');
+                        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                        return normalizeUpList(parsed);
+                } catch { return []; }
+        }
+        function saveWhitelist(list) {
+                GM_setValue(LS_KEY, JSON.stringify(normalizeList(list, normalizeUrl)));
+        }
+        function saveStudyUps(list) {
+                GM_setValue(UP_KEY, JSON.stringify(normalizeUpList(list)));
+        }
+        function getWhitelistEntry(base = currentBaseUrl()) {
+                try {
+                        const key = normalizeUrl(base);
 			return loadWhitelist().find(item => item.url === key);
 		} catch { return undefined; }
 	}
-	function isWhitelisted(base = currentBaseUrl()) {
-		return !!getWhitelistEntry(base);
-	}
+        function isWhitelisted(base = currentBaseUrl()) {
+                return !!getWhitelistEntry(base);
+        }
+
+        function getCurrentUpInfo() {
+                const anchor = document.querySelector('a[href*="space.bilibili.com/"][class*="up-name"], a[href*="space.bilibili.com/"] .up-name')
+                        || document.querySelector('a[href*="space.bilibili.com/"]');
+                if (!anchor) return null;
+                const match = (anchor.getAttribute('href') || '').match(/space\.bilibili\.com\/(\d+)/);
+                const uid = match?.[1];
+                const firstText = anchor.childNodes?.[0]?.textContent?.trim();
+                const name = (firstText || anchor.textContent || '').trim();
+                if (!uid || !name) return null;
+                return { uid, name };
+        }
+
+        function isStudyUp() {
+                const info = getCurrentUpInfo();
+                if (!info) return false;
+                return loadStudyUps().some(item => item.uid === info.uid);
+        }
+
+        const isStudyVideo = () => isWhitelisted() || isStudyUp();
 
 	function toast(msg, ms = 1500) {
 		try {
@@ -171,16 +228,33 @@
           </div>
         </div>
       </div>
+      <h2 style="margin:24px 0 4px;">学习博主</h2>
+      <div class="hint">通过菜单“将当前UP主标记为学习博主”添加。这里可以导入/导出或移除。</div>
+      <div>
+        <table>
+          <thead><tr><th style="width:60%">UP 主</th><th>UID</th><th style="width:14%">操作</th></tr></thead>
+          <tbody id="up-tbody"></tbody>
+        </table>
+        <div id="up-empty" class="empty"></div>
+        <div class="row" style="margin-top:12px; ">
+          <div class="bili-manager-actions">
+            <button id="export-up">导出 UP JSON</button>
+            <button id="import-up">从本地 JSON 导入</button>
+            <button id="clear-up" class="danger">清空全部</button>
+          </div>
+        </div>
+      </div>
       <input type="file" id="file" accept="application/json">
+      <input type="file" id="file-up" accept="application/json">
     `);
-		container.appendChild(panel);
+                container.appendChild(panel);
 
 		const $ = s => panel.querySelector(s);
 
-		function renderList() {
-			const list = loadWhitelist().slice().sort((a, b) => a.url.localeCompare(b.url));
-			const tbody = $('#tbody');
-			const empty = $('#empty');
+                function renderList() {
+                        const list = loadWhitelist().slice().sort((a, b) => a.url.localeCompare(b.url));
+                        const tbody = $('#tbody');
+                        const empty = $('#empty');
 			tbody.innerHTML = '';
 			empty.textContent = '';
 			if (!list.length) { empty.textContent = '（视频列表为空，点击上方“添加”录入链接）'; return; }
@@ -206,31 +280,60 @@
 					renderList();
 				};
 				tbody.appendChild(tr);
-			}
-		}
+                        }
+                }
 
-		$('#add').onclick = () => {
-			const k = (() => { try { return normalizeUrl($('#manual').value.trim()); } catch { return ''; } })();
-			if (!k) return alert('请输入有效的视频链接地址');
-			const list = loadWhitelist();
-			if (!list.some(item => item.url === k)) { list.push({ url: k }); saveWhitelist(list); renderList(); }
-			$('#manual').value = '';
-		};
-		const fileInput = $('#file');
-		$('#export').onclick = () => {
-			const content = JSON.stringify(loadWhitelist(), null, 2);
-			const blob = new Blob([content], { type: 'application/json' });
+                function renderUpList() {
+                        const list = loadStudyUps().slice().sort((a, b) => a.name.localeCompare(b.name));
+                        const tbody = $('#up-tbody');
+                        const empty = $('#up-empty');
+                        const current = getCurrentUpInfo();
+                        tbody.innerHTML = '';
+                        empty.textContent = '';
+                        if (!list.length) { empty.textContent = '（UP 主列表为空，点击上方菜单或导入 JSON 添加）'; return; }
+
+                        for (const { uid, name } of list) {
+                                const tr = document.createElement('tr');
+                                let tag = '';
+                                if (current && current.uid === uid) {
+                                        tr.classList.add('current-video');
+                                        tag = `<span class="tag">当前</span>`;
+                                }
+                                tr.innerHTML = `
+          <td>${tag}${name}</td>
+          <td>${uid}</td>
+          <td><button data-act="del-up">移除</button></td>`;
+                                tr.querySelector('[data-act="del-up"]').onclick = () => {
+                                        saveStudyUps(loadStudyUps().filter(item => item.uid !== uid));
+                                        renderUpList();
+                                };
+                                tbody.appendChild(tr);
+                        }
+                }
+
+                $('#add').onclick = () => {
+                        const k = (() => { try { return normalizeUrl($('#manual').value.trim()); } catch { return ''; } })();
+                        if (!k) return alert('请输入有效的视频链接地址');
+                        const list = loadWhitelist();
+                        if (!list.some(item => item.url === k)) { list.push({ url: k }); saveWhitelist(list); renderList(); }
+                        $('#manual').value = '';
+                };
+                const fileInput = $('#file');
+                const fileInputUp = $('#file-up');
+                $('#export').onclick = () => {
+                        const content = JSON.stringify(loadWhitelist(), null, 2);
+                        const blob = new Blob([content], { type: 'application/json' });
 			const url = URL.createObjectURL(blob);
 			const a = document.createElement('a');
 			a.href = url;
 			a.download = 'bilibili-study-videos.json';
 			a.click();
 			setTimeout(() => URL.revokeObjectURL(url), 1500);
-		};
+                };
 
-		$('#import').onclick = () => fileInput.click();
-		fileInput.onchange = async () => {
-			const file = fileInput.files?.[0];
+                $('#import').onclick = () => fileInput.click();
+                fileInput.onchange = async () => {
+                        const file = fileInput.files?.[0];
 			if (!file) return;
 			try {
 				const text = await file.text();
@@ -240,18 +343,47 @@
 				saveWhitelist(merged);
 				renderList(); alert('导入完成，已自动处理重复项');
 			} catch { alert('JSON 格式不正确，请提供包含数组的 JSON 文件'); }
-			fileInput.value = '';
-		};
-		$('#clear').onclick = () => {
-			if (confirm('确定要清空全部视频链接吗？此操作不可撤销。')) { saveWhitelist([]); renderList(); }
-		};
-		$('#back').onclick = () => {
-			if (onClose) { onClose(); }
-			else { history.length > 1 ? history.back() : (location.href = 'https://www.bilibili.com/'); }
-		};
+                        fileInput.value = '';
+                };
+                $('#export-up').onclick = () => {
+                        const content = JSON.stringify(loadStudyUps(), null, 2);
+                        const blob = new Blob([content], { type: 'application/json' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = 'bilibili-study-ups.json';
+                        a.click();
+                        setTimeout(() => URL.revokeObjectURL(url), 1500);
+                };
 
-		renderList();
-	}
+                $('#import-up').onclick = () => fileInputUp.click();
+                fileInputUp.onchange = async () => {
+                        const file = fileInputUp.files?.[0];
+                        if (!file) return;
+                        try {
+                                const text = await file.text();
+                                const a = JSON.parse(text);
+                                if (!Array.isArray(a)) throw 0;
+                                const merged = normalizeUpList([...loadStudyUps(), ...a]);
+                                saveStudyUps(merged);
+                                renderUpList(); alert('导入完成，已自动处理重复项');
+                        } catch { alert('JSON 格式不正确，请提供包含数组的 JSON 文件'); }
+                        fileInputUp.value = '';
+                };
+                $('#clear').onclick = () => {
+                        if (confirm('确定要清空全部视频链接吗？此操作不可撤销。')) { saveWhitelist([]); renderList(); }
+                };
+                $('#clear-up').onclick = () => {
+                        if (confirm('确定要清空全部学习博主吗？此操作不可撤销。')) { saveStudyUps([]); renderUpList(); }
+                };
+                $('#back').onclick = () => {
+                        if (onClose) { onClose(); }
+                        else { history.length > 1 ? history.back() : (location.href = 'https://www.bilibili.com/'); }
+                };
+
+                renderList();
+                renderUpList();
+        }
 
 	function showManagerModal() {
 		const existing = document.getElementById('bili-study-manager-modal');
@@ -507,27 +639,37 @@
 			};
 		})());
 
-		if (isVideoPage()) {
-			GM_registerMenuCommand('将当前视频标记为学习视频', () => {
-				const base = currentBaseUrl();
-				const list = loadWhitelist();
-				if (list.some(item => item.url === base)) toast('该视频已经标记');
-				else { list.push({ url: base }); saveWhitelist(list); toast('添加成功'); }
-			});
-		}
-	}
+                if (isVideoPage()) {
+                        GM_registerMenuCommand('将当前视频标记为学习视频', () => {
+                                const base = currentBaseUrl();
+                                const list = loadWhitelist();
+                                if (list.some(item => item.url === base)) toast('该视频已经标记');
+                                else { list.push({ url: base }); saveWhitelist(list); toast('添加成功'); }
+                        });
+                        GM_registerMenuCommand('将当前UP主标记为学习博主', () => {
+                                const info = getCurrentUpInfo();
+                                if (!info) return toast('未获取到UP主信息');
+                                const list = loadStudyUps();
+                                if (list.some(item => item.uid === info.uid)) return toast('该UP主已经标记');
+                                list.push(info);
+                                saveStudyUps(list);
+                                toast('已将当前UP主标记为学习博主');
+                        });
+                }
+        }
 
 	/***********************
 	 * 页面逻辑：进入/切P 时执行
 	 ***********************/
-	if (!isVideoPage()) return;
+        if (!isVideoPage()) return;
 
-	async function onEnterOrChangeP(reason = 'enter') {
-		const white = isWhitelisted();
+        async function onEnterOrChangeP(reason = 'enter') {
+                const whiteEntry = getWhitelistEntry();
+                const studyCheck = () => isStudyVideo();
 
-		if (white && reason === 'enter') {
-			displayRemainingTime()
-		}
+                if (whiteEntry && reason === 'enter') {
+                        displayRemainingTime()
+                }
 
 		let count = 0;
 		let subtitleChecked = false;
@@ -538,16 +680,16 @@
 				clearInterval(check);
 			}
 
-			// 1) 字幕：仅学习视频自动开
-			if (white && !subtitleChecked) {
-				subtitleChecked = await clickSubtitle();
-			}
+                        // 1) 字幕：仅学习视频自动开
+                        if (studyCheck() && !subtitleChecked) {
+                                subtitleChecked = await clickSubtitle();
+                        }
 
-			// 2) 弹幕：学习视频→关；非学习视频→开
-			if (white) {
-				ensureDanmaku(false);
-			} else {
-				const s = readDanmakuState();
+                        // 2) 弹幕：学习视频→关；非学习视频→开
+                        if (studyCheck()) {
+                                ensureDanmaku(false);
+                        } else {
+                                const s = readDanmakuState();
 				if (s === 'off' || s === 'unknown') {
 					ensureDanmaku(true);
 				}
