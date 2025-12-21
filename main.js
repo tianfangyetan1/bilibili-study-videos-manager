@@ -220,13 +220,6 @@
           <tbody id="tbody"></tbody>
         </table>
         <div id="empty" class="empty"></div>
-        <div class="row" style="margin-top:12px; ">
-          <div class="bili-manager-actions">
-            <button id="export-all">导出 JSON（视频+UP）</button>
-            <button id="import-all">从本地 JSON 导入</button>
-            <button id="clear" class="danger">清空全部</button>
-          </div>
-        </div>
       </div>
       <h2 style="margin:24px 0 4px;">学习博主</h2>
       <div class="hint">通过菜单“将当前UP主标记为学习博主”添加。这里可以导入/导出或移除。</div>
@@ -236,10 +229,12 @@
           <tbody id="up-tbody"></tbody>
         </table>
         <div id="up-empty" class="empty"></div>
-        <div class="row" style="margin-top:12px; ">
-          <div class="bili-manager-actions">
-            <button id="clear-up" class="danger">清空全部</button>
-          </div>
+      </div>
+      <div class="row" style="margin:24px 0 0; justify-content:flex-end;">
+        <div class="bili-manager-actions">
+          <button id="export-all">导出 JSON（视频+UP）</button>
+          <button id="import-all">从本地 JSON 导入</button>
+          <button id="clear-all" class="danger">清空全部</button>
         </div>
       </div>
       <input type="file" id="file-all" accept="application/json">
@@ -356,11 +351,13 @@
                         } catch { alert('JSON 格式不正确，请提供包含数组或包含 videos/ups 字段的 JSON 文件'); }
                         fileInput.value = '';
                 };
-                $('#clear').onclick = () => {
-                        if (confirm('确定要清空全部视频链接吗？此操作不可撤销。')) { saveWhitelist([]); renderList(); }
-                };
-                $('#clear-up').onclick = () => {
-                        if (confirm('确定要清空全部学习博主吗？此操作不可撤销。')) { saveStudyUps([]); renderUpList(); }
+                $('#clear-all').onclick = () => {
+                        if (confirm('确定要清空全部视频和学习博主吗？此操作不可撤销。')) {
+                                saveWhitelist([]);
+                                saveStudyUps([]);
+                                renderList();
+                                renderUpList();
+                        }
                 };
                 $('#back').onclick = () => {
                         if (onClose) { onClose(); }
