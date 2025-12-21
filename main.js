@@ -222,8 +222,8 @@
         <div id="empty" class="empty"></div>
         <div class="row" style="margin-top:12px; ">
           <div class="bili-manager-actions">
-            <button id="export">导出 JSON</button>
-            <button id="import">从本地 JSON 导入</button>
+            <button id="export-all">导出 JSON（视频+UP）</button>
+            <button id="import-all">从本地 JSON 导入</button>
             <button id="clear" class="danger">清空全部</button>
           </div>
         </div>
@@ -238,14 +238,11 @@
         <div id="up-empty" class="empty"></div>
         <div class="row" style="margin-top:12px; ">
           <div class="bili-manager-actions">
-            <button id="export-up">导出 UP JSON</button>
-            <button id="import-up">从本地 JSON 导入</button>
             <button id="clear-up" class="danger">清空全部</button>
           </div>
         </div>
       </div>
-      <input type="file" id="file" accept="application/json">
-      <input type="file" id="file-up" accept="application/json">
+      <input type="file" id="file-all" accept="application/json">
     `);
                 container.appendChild(panel);
 
@@ -318,57 +315,46 @@
                         if (!list.some(item => item.url === k)) { list.push({ url: k }); saveWhitelist(list); renderList(); }
                         $('#manual').value = '';
                 };
-                const fileInput = $('#file');
-                const fileInputUp = $('#file-up');
-                $('#export').onclick = () => {
-                        const content = JSON.stringify(loadWhitelist(), null, 2);
-                        const blob = new Blob([content], { type: 'application/json' });
-			const url = URL.createObjectURL(blob);
-			const a = document.createElement('a');
-			a.href = url;
-			a.download = 'bilibili-study-videos.json';
-			a.click();
-			setTimeout(() => URL.revokeObjectURL(url), 1500);
-                };
-
-                $('#import').onclick = () => fileInput.click();
-                fileInput.onchange = async () => {
-                        const file = fileInput.files?.[0];
-			if (!file) return;
-			try {
-				const text = await file.text();
-				const a = JSON.parse(text);
-				if (!Array.isArray(a)) throw 0;
-				const merged = normalizeList([...loadWhitelist(), ...a]);
-				saveWhitelist(merged);
-				renderList(); alert('导入完成，已自动处理重复项');
-			} catch { alert('JSON 格式不正确，请提供包含数组的 JSON 文件'); }
-                        fileInput.value = '';
-                };
-                $('#export-up').onclick = () => {
-                        const content = JSON.stringify(loadStudyUps(), null, 2);
+                const fileInput = $('#file-all');
+                $('#export-all').onclick = () => {
+                        const content = JSON.stringify({
+                                videos: loadWhitelist(),
+                                ups: loadStudyUps(),
+                        }, null, 2);
                         const blob = new Blob([content], { type: 'application/json' });
                         const url = URL.createObjectURL(blob);
                         const a = document.createElement('a');
                         a.href = url;
-                        a.download = 'bilibili-study-ups.json';
+                        a.download = 'bilibili-study-data.json';
                         a.click();
                         setTimeout(() => URL.revokeObjectURL(url), 1500);
                 };
 
-                $('#import-up').onclick = () => fileInputUp.click();
-                fileInputUp.onchange = async () => {
-                        const file = fileInputUp.files?.[0];
+                $('#import-all').onclick = () => fileInput.click();
+                fileInput.onchange = async () => {
+                        const file = fileInput.files?.[0];
                         if (!file) return;
                         try {
                                 const text = await file.text();
-                                const a = JSON.parse(text);
-                                if (!Array.isArray(a)) throw 0;
-                                const merged = normalizeUpList([...loadStudyUps(), ...a]);
-                                saveStudyUps(merged);
-                                renderUpList(); alert('导入完成，已自动处理重复项');
-                        } catch { alert('JSON 格式不正确，请提供包含数组的 JSON 文件'); }
-                        fileInputUp.value = '';
+                                const parsed = JSON.parse(text);
+                                if (Array.isArray(parsed)) {
+                                        saveWhitelist(normalizeList([...loadWhitelist(), ...parsed], normalizeUrl));
+                                } else if (parsed && typeof parsed === 'object') {
+                                        const videoCandidates = Array.isArray(parsed.videos) ? parsed.videos
+                                                : Array.isArray(parsed.links) ? parsed.links
+                                                        : Array.isArray(parsed.urls) ? parsed.urls : [];
+                                        const upCandidates = Array.isArray(parsed.ups) ? parsed.ups
+                                                : Array.isArray(parsed.upList) ? parsed.upList : [];
+                                        saveWhitelist(normalizeList([...loadWhitelist(), ...videoCandidates], normalizeUrl));
+                                        saveStudyUps(normalizeUpList([...loadStudyUps(), ...upCandidates]));
+                                } else {
+                                        throw 0;
+                                }
+                                renderList();
+                                renderUpList();
+                                alert('导入完成，已自动处理重复项');
+                        } catch { alert('JSON 格式不正确，请提供包含数组或包含 videos/ups 字段的 JSON 文件'); }
+                        fileInput.value = '';
                 };
                 $('#clear').onclick = () => {
                         if (confirm('确定要清空全部视频链接吗？此操作不可撤销。')) { saveWhitelist([]); renderList(); }
