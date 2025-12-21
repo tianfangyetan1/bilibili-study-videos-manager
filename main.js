@@ -73,10 +73,6 @@
   /***********************
    * 管理页
    ***********************/
-  function openManagerTab() {
-    showManagerModal();
-  }
-
   function buildManagerContent(container, { onClose, scopeSelector = '' } = {}) {
     container.innerHTML = '';
 
@@ -325,7 +321,7 @@
       return () => {
         if (locked) return;
         locked = true; setTimeout(() => (locked = false), 300);
-        openManagerTab();
+        showManagerModal();
       };
     })());
 
