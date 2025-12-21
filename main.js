@@ -198,6 +198,7 @@
       ${scope} .current-video {background-color: #0085a617}
       ${scope} .tag { background-color: #0085A6; color: white; padding: 4px 6px; border-radius: 6px; margin-right: 8px; }
 			${scope} .bili-manager-panel input[type='number'] { width: 120px; background-color: rgba(127,127,127,.05); border: 1px solid rgba(127,127,127,.4); padding: 8px 10px; border-radius: 10px; }
+			${scope} h2 { margin: 24px 0 15px; font-size: 20px; }
     `;
 		container.appendChild(style);
 
@@ -214,6 +215,7 @@
         <input type="text" id="manual" placeholder="输入视频链接">
         <button id="add">添加</button>
       </div>
+      <h2>视频链接</h2>
       <div>
         <table>
           <thead><tr><th style="width:55%">视频</th><th style="width:23%">目标观看集数</th><th>操作</th></tr></thead>
@@ -221,18 +223,17 @@
         </table>
         <div id="empty" class="empty"></div>
       </div>
-      <h2 style="margin:24px 0 4px;">学习博主</h2>
-      <div class="hint">通过菜单“将当前UP主标记为学习博主”添加。这里可以导入/导出或移除。</div>
+      <h2>学习区 UP 主</h2>
       <div>
         <table>
-          <thead><tr><th style="width:60%">UP 主</th><th>UID</th><th style="width:14%">操作</th></tr></thead>
+          <thead><tr><th style="width:55%">UP 主</th><th style="width:23%">UID</th><th>操作</th></tr></thead>
           <tbody id="up-tbody"></tbody>
         </table>
         <div id="up-empty" class="empty"></div>
       </div>
-      <div class="row" style="margin:24px 0 0; justify-content:flex-end;">
+      <div class="row" style="margin:24px 0 0;">
         <div class="bili-manager-actions">
-          <button id="export-all">导出 JSON（视频+UP）</button>
+          <button id="export-all">导出 JSON</button>
           <button id="import-all">从本地 JSON 导入</button>
           <button id="clear-all" class="danger">清空全部</button>
         </div>
