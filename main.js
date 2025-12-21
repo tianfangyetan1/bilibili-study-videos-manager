@@ -350,7 +350,7 @@
       const hours = Math.floor(seconds / 3600);
       const minutes = Math.floor((seconds % 3600) / 60);
       const secs = Math.floor(seconds % 60);
-      return `${hours.toString().padStart(2, '0')}小时${minutes.toString().padStart(2, '0')}分${secs.toString().padStart(2, '0')}秒`;
+      return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
     };
 
     // 3. 获取选集列表
@@ -400,6 +400,7 @@
         container.innerHTML = `
 					<div style="color: #00a1d6; margin-bottom: 4px;">▶ 剩余时长</div>
 					<div style="font-weight: 500;">${formatTime(remainingTime)}</div>
+					<div style="margin-top: 8px; opacity: 0.8;">已观看时长 ${formatTime(totalDuration - remainingTime)}</div>
 					<div style="margin-top: 8px; opacity: 0.8;">总时长 ${formatTime(totalDuration)}</div>
 				`;
       } catch (e) {
