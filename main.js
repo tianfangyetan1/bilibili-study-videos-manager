@@ -22,6 +22,42 @@
 
   const LS_KEY = 'bili_auto_sub_whitelist_v1';
 
+  function normalizeEntry(raw, keyFn) {
+    const keyOf = keyFn || ((u) => normalizeUrl(u));
+    const result = { url: '', targetEpisode: undefined };
+
+    if (typeof raw === 'string') {
+      result.url = keyOf(raw);
+    } else if (raw && typeof raw === 'object') {
+      result.url = keyOf(raw.url || raw.link || raw.href || '');
+      const t = raw.targetEpisode ?? raw.target ?? raw.target_p;
+      const parsed = Number(t);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        result.targetEpisode = Math.floor(parsed);
+      }
+    }
+
+    return result.url ? result : null;
+  }
+
+  function normalizeList(list, keyFn) {
+    const arr = Array.isArray(list) ? list : [];
+    const map = new Map();
+    for (const item of arr) {
+      const entry = normalizeEntry(item, keyFn);
+      if (!entry) continue;
+      if (!map.has(entry.url)) {
+        map.set(entry.url, entry);
+      } else {
+        const existing = map.get(entry.url);
+        if (entry.targetEpisode && !existing.targetEpisode) {
+          existing.targetEpisode = entry.targetEpisode;
+        }
+      }
+    }
+    return Array.from(map.values());
+  }
+
   const isVideoPage = () => /^\/(video|list)\//.test(location.pathname);
 
   function normalizeUrl(u) {
@@ -37,15 +73,20 @@
     try {
       const raw = GM_getValue(LS_KEY, '[]');
       const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      return Array.isArray(parsed) ? parsed : [];
+      return normalizeList(parsed, normalizeUrl);
     } catch { return []; }
   }
   function saveWhitelist(list) {
-    const normalized = Array.from(new Set(list.filter(Boolean)));
-    GM_setValue(LS_KEY, JSON.stringify(normalized));
+    GM_setValue(LS_KEY, JSON.stringify(normalizeList(list, normalizeUrl)));
+  }
+  function getWhitelistEntry(base = currentBaseUrl()) {
+    try {
+      const key = normalizeUrl(base);
+      return loadWhitelist().find(item => item.url === key);
+    } catch { return undefined; }
   }
   function isWhitelisted(base = currentBaseUrl()) {
-    return loadWhitelist().includes(base);
+    return !!getWhitelistEntry(base);
   }
 
   function toast(msg, ms = 1500) {
@@ -117,7 +158,7 @@
       </div>
       <div>
         <table>
-          <thead><tr><th style="width:60%">视频</th><th>操作</th></tr></thead>
+          <thead><tr><th style="width:55%">视频</th><th style="width:20%">目标观看集数（可选）</th><th>操作</th></tr></thead>
           <tbody id="tbody"></tbody>
         </table>
         <div id="empty" class="empty"></div>
@@ -135,17 +176,14 @@
 
     const $ = s => panel.querySelector(s);
 
-    function keyOf(u) {
-      try { return normalizeUrl(u); } catch { return ''; }
-    }
     function renderList() {
-      const list = loadWhitelist().slice().sort();
+      const list = loadWhitelist().slice().sort((a, b) => a.url.localeCompare(b.url));
       const tbody = $('#tbody');
       const empty = $('#empty');
       tbody.innerHTML = '';
       empty.textContent = '';
       if (!list.length) { empty.textContent = '（视频列表为空，点击上方“添加”录入链接）'; return; }
-      for (const url of list) {
+      for (const { url, targetEpisode } of list) {
         const tr = document.createElement('tr');
         let tag = ''
         if (url === currentBaseUrl()) {
@@ -154,17 +192,27 @@
         }
         tr.innerHTML = `
           <td>${tag}<a class="url link" href="${url}" target="_blank" rel="noopener noreferrer">${url}</a></td>
+          <td><input data-act="target" type="number" min="1" placeholder="未设置" value="${targetEpisode ?? ''}" style="width:120px;"></td>
           <td><button data-act="del">移除</button></td>`;
-        tr.querySelector('[data-act="del"]').onclick = () => { saveWhitelist(loadWhitelist().filter(x => x !== url)); renderList(); };
+        tr.querySelector('[data-act="del"]').onclick = () => { saveWhitelist(loadWhitelist().filter(x => x.url !== url)); renderList(); };
+        const targetInput = tr.querySelector('[data-act="target"]');
+        targetInput.onchange = () => {
+          const val = targetInput.value.trim();
+          const parsed = Number(val);
+          const newTarget = val === '' || !Number.isFinite(parsed) || parsed <= 0 ? undefined : Math.floor(parsed);
+          const list = loadWhitelist().map(item => item.url === url ? { ...item, targetEpisode: newTarget } : item);
+          saveWhitelist(list);
+          renderList();
+        };
         tbody.appendChild(tr);
       }
     }
 
     $('#add').onclick = () => {
-      const k = keyOf($('#manual').value.trim());
+      const k = (() => { try { return normalizeUrl($('#manual').value.trim()); } catch { return ''; } })();
       if (!k) return alert('请输入有效的视频链接地址');
       const list = loadWhitelist();
-      if (!list.includes(k)) { list.push(k); saveWhitelist(list); renderList(); }
+      if (!list.some(item => item.url === k)) { list.push({ url: k }); saveWhitelist(list); renderList(); }
       $('#manual').value = '';
     };
     const fileInput = $('#file');
@@ -187,7 +235,7 @@
         const text = await file.text();
         const a = JSON.parse(text);
         if (!Array.isArray(a)) throw 0;
-        const merged = Array.from(new Set([...loadWhitelist(), ...a.map(keyOf).filter(Boolean)]));
+        const merged = normalizeList([...loadWhitelist(), ...a]);
         saveWhitelist(merged);
         renderList(); alert('导入完成，已自动处理重复项');
       } catch { alert('JSON 格式不正确，请提供包含数组的 JSON 文件'); }
@@ -362,47 +410,55 @@
     };
 
     // 4. 计算剩余时长和总时长
-    const calculateTime = () => {
+    const calculateTime = (targetEpisode) => {
       const listItems = getListItems();
       if (listItems.length === 0) {
         throw new Error('未找到选集列表');
       }
 
-      let remainingTime = 0;
-      let totalDuration = 0;
-      let foundCurrent = false;
-
-      listItems.forEach((item) => {
+      const durations = Array.from(listItems).map((item) => {
         const durationText = item.querySelector('.stat-item.duration')?.textContent?.trim() || '00:00';
         const durationNumbers = durationText.split(":").map(Number)
-        const currentSecond = durationNumbers.reduce((prev, cur) => prev * 60 + cur, 0)
-        totalDuration += currentSecond;
-
-        const playingGif = item.querySelector('.playing-gif');
-        if (playingGif && playingGif.style.display !== 'none') {
-          foundCurrent = true;
-          const video = document.querySelector('video');
-          if (video) {
-            remainingTime += currentSecond - video.currentTime;
-          }
-        } else if (foundCurrent) {
-          remainingTime += currentSecond;
-        }
+        return durationNumbers.reduce((prev, cur) => prev * 60 + cur, 0)
       });
 
-      return { remainingTime, totalDuration };
+      const target = Math.min(targetEpisode ?? durations.length, durations.length);
+      const totalDuration = durations.slice(0, target).reduce((a, b) => a + b, 0);
+
+      const params = new URLSearchParams(location.search);
+      const currentIndex = Math.max(1, Number(params.get('p')) || 1);
+      const video = document.querySelector('video');
+      const cappedCurrent = Math.min(currentIndex, target);
+      const watchedBefore = durations.slice(0, Math.max(0, cappedCurrent - 1)).reduce((a, b) => a + b, 0);
+      const currentDuration = durations[cappedCurrent - 1] || 0;
+      const currentProgress = Math.min(currentDuration, video?.currentTime || 0);
+
+      const watchedDuration = currentIndex > target ? totalDuration : watchedBefore + currentProgress;
+      const remainingTime = Math.max(0, totalDuration - watchedDuration);
+      const progressPercent = totalDuration ? Math.min(100, (watchedDuration / totalDuration) * 100) : 0;
+
+      return { remainingTime, totalDuration, progressPercent, targetEpisode: target };
     };
 
     // 5. 更新显示内容
     const updateDisplay = () => {
       try {
-        const { remainingTime, totalDuration } = calculateTime();
+        const entry = getWhitelistEntry();
+        const { remainingTime, totalDuration, progressPercent } = calculateTime(entry?.targetEpisode);
+        const finished = remainingTime <= 1;
+        const barColor = finished ? '#67c23a' : '#00a1d6';
+        const progressText = progressPercent.toFixed(1);
         container.innerHTML = `
-					<div style="color: #00a1d6; margin-bottom: 4px;">▶ 剩余时长</div>
-					<div style="font-weight: 500;">${formatTime(remainingTime)}</div>
-					<div style="margin-top: 8px; opacity: 0.8;">已观看时长 ${formatTime(totalDuration - remainingTime)}</div>
-					<div style="margin-top: 8px; opacity: 0.8;">总时长 ${formatTime(totalDuration)}</div>
-				`;
+                                        <div style="color: #00a1d6; margin-bottom: 4px;">▶ 剩余时长</div>
+                                        <div style="font-weight: 700; color:${finished ? '#67c23a' : 'inherit'};">${finished ? '已完成学习' : formatTime(remainingTime)}</div>
+                                        <div style="margin-top: 8px; opacity: 0.8;">已观看时长 ${formatTime(totalDuration - remainingTime)}</div>
+                                        <div style="margin-top: 8px; opacity: 0.8;">总时长 ${formatTime(totalDuration)}</div>
+                                        <div style="margin-top: 8px; opacity: 0.8;">目标观看集数：${entry?.targetEpisode ?? '未设置'}</div>
+                                        <div style="margin-top: 8px; opacity: 0.8;">当前进度：${progressText}%</div>
+                                        <div style="margin-top:6px;height:8px;border-radius:999px;background:rgba(255,255,255,0.18);overflow:hidden;">
+                                          <div style="height:100%;width:${progressPercent}%;background:${barColor};transition:width 0.3s ease;"></div>
+                                        </div>
+                                `;
       } catch (e) {
         container.innerHTML = '当前页面不支持选集剩余时长显示。';
       }
@@ -454,8 +510,8 @@
       GM_registerMenuCommand('将当前视频标记为学习视频', () => {
         const base = currentBaseUrl();
         const list = loadWhitelist();
-        if (list.includes(base)) toast('该视频已经标记');
-        else { list.push(base); saveWhitelist(list); toast('添加成功'); }
+        if (list.some(item => item.url === base)) toast('该视频已经标记');
+        else { list.push({ url: base }); saveWhitelist(list); toast('添加成功'); }
       });
     }
   }
