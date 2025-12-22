@@ -353,7 +353,7 @@
 			fileInput.value = '';
 		};
 		$('#clear-all').onclick = () => {
-			if (confirm('确定要清空全部视频和学习博主吗？此操作不可撤销。')) {
+			if (confirm('确定要清空全部视频和UP主吗？此操作不可撤销。')) {
 				saveWhitelist([]);
 				saveStudyUps([]);
 				renderList();
