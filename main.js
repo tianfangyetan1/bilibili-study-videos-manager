@@ -211,11 +211,11 @@
           <button id="back">${onClose ? '关闭' : '返回'}</button>
         </div>
       </div>
+      <h2>视频链接</h2>
       <div class="row">
         <input type="text" id="manual" placeholder="输入视频链接">
         <button id="add">添加</button>
       </div>
-      <h2>视频链接</h2>
       <div>
         <table>
           <thead><tr><th style="width:55%">视频</th><th style="width:23%">目标观看集数</th><th>操作</th></tr></thead>
