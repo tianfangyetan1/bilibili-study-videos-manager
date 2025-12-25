@@ -651,7 +651,7 @@
 			GM_registerMenuCommand('将当前视频标记为学习视频', () => {
 				const scene = getPageScene();
 				if (!scene.supportMark) {
-					toast(`${scene.label}界面不支持标记。`);
+					toast(`“${scene.label}”界面不支持标记`);
 					return;
 				}
 				const base = currentBaseUrl();
