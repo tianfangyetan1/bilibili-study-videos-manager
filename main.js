@@ -85,6 +85,30 @@
 		return Array.from(map.values());
 	}
 
+	const PAGE_SCENES = [
+		{
+			type: 'watchlater',
+			label: '稍后再看',
+			url: 'https://www.bilibili.com/list/watchlater',
+			supportMark: false,
+			isMatch: (loc) => normalizeUrl(loc.href) === 'https://www.bilibili.com/list/watchlater',
+		},
+	];
+
+	function getPageScene() {
+		for (const scene of PAGE_SCENES) {
+			if (scene.isMatch(location)) {
+				return scene;
+			}
+		}
+		return {
+			type: 'video',
+			label: '视频',
+			url: normalizeUrl(location.href),
+			supportMark: true,
+		};
+	}
+
 	const isVideoPage = () => /^\/(video|list)\//.test(location.pathname);
 
 	function normalizeUrl(u) {
@@ -625,6 +649,11 @@
 
 		if (isVideoPage()) {
 			GM_registerMenuCommand('将当前视频标记为学习视频', () => {
+				const scene = getPageScene();
+				if (!scene.supportMark) {
+					toast(`“${scene.label}”界面不支持标记`);
+					return;
+				}
 				const base = currentBaseUrl();
 				const list = loadWhitelist();
 				if (list.some(item => item.url === base)) toast('该视频已经标记');
