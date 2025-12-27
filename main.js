@@ -508,6 +508,35 @@
 	}
 
 	/***********************
+	 * 自动连播：点击 .continuous-btn 执行切换
+	 ***********************/
+	function readContinuousState() {
+		const btn = document.querySelector('.continuous-btn');
+		const switchBtn = btn?.querySelector('.switch-btn');
+		if (!switchBtn) return 'unknown';
+		return switchBtn.classList.contains('on') ? 'on' : 'off';
+	}
+
+	async function ensureContinuous(on, { timeout = 5000 } = {}) {
+		const target = on ? 'on' : 'off';
+		const t0 = Date.now();
+
+		while (Date.now() - t0 < timeout) {
+			if (readContinuousState() === target) return true;
+
+			const btn = document.querySelector('.continuous-btn');
+			if (!btn) break;
+			btn.click();
+
+			await new Promise(r => setTimeout(r, 260));
+			if (readContinuousState() === target) return true;
+		}
+
+		console.warn('[B站自动连播] ensureContinuous 未达到目标:', target, '当前=', readContinuousState());
+		return readContinuousState() === target;
+	}
+
+	/***********************
 	 * 显示合集剩余时长
 	 ***********************/
 	const displayRemainingTime = () => {
@@ -707,6 +736,9 @@
 					ensureDanmaku(true);
 				}
 			}
+
+			// 3) 自动连播：学习视频→开；非学习视频→关
+			ensureContinuous(studyCheck());
 
 			console.log("字幕状态:", subtitleChecked, "; 弹幕状态:", readDanmakuState())
 		}, 800);
