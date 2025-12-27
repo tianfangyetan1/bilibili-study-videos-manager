@@ -716,7 +716,7 @@
 
 		const check = setInterval(async () => {
 			count++;
-			if (count >= 8) {
+			if (count >= 16) {
 				clearInterval(check);
 			}
 
@@ -737,9 +737,7 @@
 
 			// 3) 自动连播：学习视频→开；非学习视频→关
 			ensureContinuous(studyCheck());
-
-			console.log("字幕状态:", subtitleChecked, "; 弹幕状态:", readDanmakuState())
-		}, 800);
+		}, 500);
 	}
 
 	// 首次进入
