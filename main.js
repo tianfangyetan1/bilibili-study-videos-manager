@@ -242,7 +242,7 @@
       </div>
       <div>
         <table>
-          <thead><tr><th style="width:55%">视频</th><th style="width:23%">目标观看集数</th><th>操作</th></tr></thead>
+          <thead><tr><th style="width:55%">视频</th><th style="width:23%">观看目标</th><th>操作</th></tr></thead>
           <tbody id="tbody"></tbody>
         </table>
         <div id="empty" class="empty"></div>
@@ -621,7 +621,7 @@
 					<div style="font-weight: 700; color:${finished ? '#67c23a' : 'inherit'};">${finished ? '已完成学习' : formatTime(remainingTime)}</div>
 					<div style="margin-top: 8px; opacity: 0.8;">已观看时长 ${formatTime(totalDuration - remainingTime)}</div>
 					<div style="margin-top: 8px; opacity: 0.8;">总时长 ${formatTime(totalDuration)}</div>
-					<div style="margin-top: 8px; opacity: 0.8;">目标观看集数：${entry?.targetEpisode ?? '未设置'}</div>
+					<div style="margin-top: 8px; opacity: 0.8;">观看目标：${entry?.targetEpisode ?? '未设置'}</div>
 					<div style="margin-top: 8px; opacity: 0.8;">当前进度：${progressText}%</div>
 					<div style="margin-top:6px;height:8px;border-radius:999px;background:rgba(255,255,255,0.18);overflow:hidden;">
 						<div style="height:100%;width:${progressPercent}%;background:${barColor};transition:width 0.3s ease;"></div>
