@@ -221,8 +221,8 @@
       ${scope} input[type=file]{ display:none; }
       ${scope} .current-video {background-color: #0085a617}
       ${scope} .tag { background-color: #0085A6; color: white; padding: 4px 6px; border-radius: 6px; margin-right: 8px; }
-			${scope} .bili-manager-panel input[type='number'] { width: 120px; background-color: rgba(127,127,127,.05); border: 1px solid rgba(127,127,127,.4); padding: 8px 10px; border-radius: 10px; }
-			${scope} h2 { margin: 24px 0 15px; font-size: 20px; }
+      ${scope} .bili-manager-panel input[type='number'] { width: 120px; background-color: rgba(127,127,127,.05); border: 1px solid rgba(127,127,127,.4); padding: 8px 10px; border-radius: 10px; }
+      ${scope} h2 { margin: 24px 0 15px; font-size: 20px; }
     `;
     container.appendChild(style);
 
@@ -617,16 +617,16 @@
         const barColor = finished ? '#67c23a' : '#00a1d6';
         const progressText = progressPercent.toFixed(1);
         container.innerHTML = `
-					<div style="color: #00a1d6; margin-bottom: 4px;">▶ 剩余时长</div>
-					<div style="font-weight: 700; color:${finished ? '#67c23a' : 'inherit'};">${finished ? '已完成学习' : formatTime(remainingTime)}</div>
-					<div style="margin-top: 8px; opacity: 0.8;">已观看时长 ${formatTime(totalDuration - remainingTime)}</div>
-					<div style="margin-top: 8px; opacity: 0.8;">总时长 ${formatTime(totalDuration)}</div>
-					<div style="margin-top: 8px; opacity: 0.8;">观看目标：${entry?.targetEpisode ?? '未设置'}</div>
-					<div style="margin-top: 8px; opacity: 0.8;">当前进度：${progressText}%</div>
-					<div style="margin-top:6px;height:8px;border-radius:999px;background:rgba(255,255,255,0.18);overflow:hidden;">
-						<div style="height:100%;width:${progressPercent}%;background:${barColor};transition:width 0.3s ease;"></div>
-					</div>
-				`;
+          <div style="color: #00a1d6; margin-bottom: 4px;">▶ 剩余时长</div>
+          <div style="font-weight: 700; color:${finished ? '#67c23a' : 'inherit'};">${finished ? '已完成学习' : formatTime(remainingTime)}</div>
+          <div style="margin-top: 8px; opacity: 0.8;">已观看时长 ${formatTime(totalDuration - remainingTime)}</div>
+          <div style="margin-top: 8px; opacity: 0.8;">总时长 ${formatTime(totalDuration)}</div>
+          <div style="margin-top: 8px; opacity: 0.8;">观看目标：${entry?.targetEpisode ?? '未设置'}</div>
+          <div style="margin-top: 8px; opacity: 0.8;">当前进度：${progressText}%</div>
+          <div style="margin-top:6px;height:8px;border-radius:999px;background:rgba(255,255,255,0.18);overflow:hidden;">
+            <div style="height:100%;width:${progressPercent}%;background:${barColor};transition:width 0.3s ease;"></div>
+          </div>
+        `;
       } catch (e) {
         container.innerHTML = '当前页面不支持选集剩余时长显示。';
       }
