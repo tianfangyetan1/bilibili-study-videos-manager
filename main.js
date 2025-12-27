@@ -707,6 +707,7 @@
     const whiteEntry = getWhitelistEntry();
     const studyCheck = () => isStudyVideo();
 
+    // 显示合集剩余时间
     if (whiteEntry && reason === 'enter') {
       displayRemainingTime()
     }
