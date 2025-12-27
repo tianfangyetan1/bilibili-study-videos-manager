@@ -517,22 +517,20 @@
 		return switchBtn.classList.contains('on') ? 'on' : 'off';
 	}
 
-	async function ensureContinuous(on, { timeout = 5000 } = {}) {
+	async function ensureContinuous(on) {
 		const target = on ? 'on' : 'off';
-		const t0 = Date.now();
+		const current = readContinuousState();
+		if (current === target) return true;
 
-		while (Date.now() - t0 < timeout) {
-			if (readContinuousState() === target) return true;
-
-			const btn = document.querySelector('.continuous-btn');
-			if (!btn) break;
-			btn.click();
-
-			await new Promise(r => setTimeout(r, 260));
-			if (readContinuousState() === target) return true;
+		const btn = document.querySelector('.continuous-btn');
+		if (!btn) {
+			console.warn('[B站自动连播] 未找到自动连播按钮');
+			return false;
 		}
 
-		console.warn('[B站自动连播] ensureContinuous 未达到目标:', target, '当前=', readContinuousState());
+		btn.click();
+
+		await new Promise(r => setTimeout(r, 260));
 		return readContinuousState() === target;
 	}
 
