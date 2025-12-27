@@ -508,6 +508,33 @@
 	}
 
 	/***********************
+	 * 自动连播：点击 .continuous-btn 执行切换
+	 ***********************/
+	function readContinuousState() {
+		const btn = document.querySelector('.continuous-btn');
+		const switchBtn = btn?.querySelector('.switch-btn');
+		if (!switchBtn) return 'unknown';
+		return switchBtn.classList.contains('on') ? 'on' : 'off';
+	}
+
+	async function ensureContinuous(on) {
+		const target = on ? 'on' : 'off';
+		const current = readContinuousState();
+		if (current === target) return true;
+
+		const btn = document.querySelector('.continuous-btn');
+		if (!btn) {
+			console.warn('[B站自动连播] 未找到自动连播按钮');
+			return false;
+		}
+
+		btn.click();
+
+		await new Promise(r => setTimeout(r, 260));
+		return readContinuousState() === target;
+	}
+
+	/***********************
 	 * 显示合集剩余时长
 	 ***********************/
 	const displayRemainingTime = () => {
@@ -689,7 +716,7 @@
 
 		const check = setInterval(async () => {
 			count++;
-			if (count >= 8) {
+			if (count >= 16) {
 				clearInterval(check);
 			}
 
@@ -708,8 +735,9 @@
 				}
 			}
 
-			console.log("字幕状态:", subtitleChecked, "; 弹幕状态:", readDanmakuState())
-		}, 800);
+			// 3) 自动连播：学习视频→开；非学习视频→关
+			ensureContinuous(studyCheck());
+		}, 500);
 	}
 
 	// 首次进入
