@@ -569,7 +569,7 @@
       return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
     };
 
-    // 3. 获取选集列表
+    // 3. 获取合集列表
     const getListItems = () => {
       // 支持两种页面结构
       const list1 = document.querySelectorAll('.video-pod__list.multip.list .simple-base-item');
@@ -581,7 +581,7 @@
     const calculateTime = (targetEpisode) => {
       const listItems = getListItems();
       if (listItems.length === 0) {
-        throw new Error('未找到选集列表');
+        throw new Error('未找到合集列表');
       }
 
       const durations = Array.from(listItems).map((item) => {
@@ -628,7 +628,7 @@
           </div>
         `;
       } catch (e) {
-        container.innerHTML = '当前页面不支持选集剩余时长显示。';
+        container.innerHTML = '当前页面不支持合集剩余时长显示。';
       }
     };
 
