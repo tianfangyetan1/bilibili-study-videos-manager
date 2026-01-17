@@ -207,6 +207,7 @@
         font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
         font-size: 15px;
         line-height: 1;
+        color: black;
       }
 
       ${scope} h1 {
