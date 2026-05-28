@@ -676,10 +676,19 @@
 
     // 3. 获取合集列表
     const getListItems = () => {
-      // 支持两种页面结构
+      // 场景一：单视频多 P / 单合集页面
       const list1 = document.querySelectorAll('.video-pod__list.multip.list .simple-base-item');
-      const list2 = document.querySelectorAll('.rcmd-tab .video-pod__list .simple-base-item');
-      return list1.length > 0 ? list1 : list2;
+      if (list1.length > 0) return list1;
+
+      // 场景二：rcmd-tab 合集组——只统计当前激活合集，避免跨合集累计
+      const activePod =
+        document.querySelector('.rcmd-tab .video-pod__list .pod-item:has(.page-item.active)') ||
+        document.querySelector('.rcmd-tab .video-pod__list .pod-item:has(.simple-base-item.active)');
+      if (activePod) {
+        return activePod.querySelectorAll('.page-list .simple-base-item.page-item');
+      }
+
+      return document.querySelectorAll('.rcmd-tab .video-pod__list .simple-base-item');
     };
 
     // 4. 计算剩余时长和总时长
