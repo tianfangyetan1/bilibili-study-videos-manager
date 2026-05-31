@@ -613,27 +613,32 @@
   }
 
   /***********************
-   * 自动连播：点击 .continuous-btn 执行切换
+   * 自动连播：播放器设置浮层「播放方式」单选组
+   * 自动切集(value=0)=连播开 / 播完暂停(value=2)=连播关
+   * 注意：选中态只看 .checked property / :checked，HTML 的 checked attribute 是陈旧的
    ***********************/
   function readContinuousState() {
-    const btn = document.querySelector('.continuous-btn');
-    const switchBtn = btn?.querySelector('.switch-btn');
-    if (!switchBtn) return 'unknown';
-    return switchBtn.classList.contains('on') ? 'on' : 'off';
+    const content = document.querySelector('.bpx-player-ctrl-setting-handoff-content');
+    if (!content) return 'unknown';
+    const checked = content.querySelector('.bui-radio-input:checked');
+    if (!checked) return 'unknown';
+    if (checked.value === '0') return 'on';   // 自动切集
+    if (checked.value === '2') return 'off';  // 播完暂停
+    return 'unknown';
   }
 
   async function ensureContinuous(on) {
     const target = on ? 'on' : 'off';
-    const current = readContinuousState();
-    if (current === target) return true;
+    if (readContinuousState() === target) return true;
 
-    const btn = document.querySelector('.continuous-btn');
-    if (!btn) {
-      console.warn('[B站自动连播] 未找到自动连播按钮');
+    const content = document.querySelector('.bpx-player-ctrl-setting-handoff-content');
+    const radio = content?.querySelector(`.bui-radio-input[value="${on ? '0' : '2'}"]`);
+    if (!radio) {
+      console.warn('[B站自动连播] 未找到播放方式单选项');
       return false;
     }
 
-    btn.click();
+    radio.click();
 
     await new Promise(r => setTimeout(r, 260));
     return readContinuousState() === target;
