@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         B站学习视频管理
-// @version      1.5.0
+// @version      1.6.0
 // @description  在学习视频中自动关闭弹幕、开启字幕
 // @author       tianfangyetan1
 // @match        https://*.bilibili.com/*
@@ -36,6 +36,10 @@
       if (Number.isFinite(parsed) && parsed > 0) {
         result.targetEpisode = Math.floor(parsed);
       }
+      const title = String(raw.title ?? '').trim();
+      if (title) result.title = title;
+      const upName = String(raw.upName ?? '').trim();
+      if (upName) result.upName = upName;
     }
 
     return result.url ? result : null;
@@ -53,6 +57,12 @@
         const existing = map.get(entry.url);
         if (entry.targetEpisode && !existing.targetEpisode) {
           existing.targetEpisode = entry.targetEpisode;
+        }
+        if (entry.title && !existing.title) {
+          existing.title = entry.title;
+        }
+        if (entry.upName && !existing.upName) {
+          existing.upName = entry.upName;
         }
       }
     }
@@ -166,6 +176,31 @@
     const info = getCurrentUpInfo();
     if (!info) return false;
     return loadStudyUps().some(item => item.uid === info.uid);
+  }
+
+  function extractBvid(url) {
+    const match = String(url || '').match(/\/video\/(BV[0-9A-Za-z]+)/i);
+    return match ? match[1] : '';
+  }
+
+  function getCurrentVideoTitle() {
+    return document.querySelector('.video-title')?.textContent?.trim() || '';
+  }
+
+  // 添加视频时抓取信息快照：标题、UP 主昵称（BV 号渲染时从 URL 即时提取，不存储）
+  function buildCurrentVideoEntry(base) {
+    const entry = { url: base };
+    const title = getCurrentVideoTitle();
+    if (title) entry.title = title;
+    const upName = getCurrentUpInfo()?.name || '';
+    if (upName) entry.upName = upName;
+    return entry;
+  }
+
+  function escapeHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
   }
 
   const isStudyVideo = () => isStudyVideoMarked() || isStudyUp();
@@ -337,7 +372,7 @@
 
       ${scope} .tab-panel {
         display: none;
-        animation: bili-fade .18s ease;
+        animation: bili-fade .3s ease;
       }
 
       ${scope} .tab-panel.active {
@@ -345,7 +380,7 @@
       }
 
       @keyframes bili-fade {
-        from { opacity: 0; transform: translateY(4px); }
+        from { opacity: 0; transform: translateY(10px); }
         to { opacity: 1; transform: none; }
       }
 
@@ -480,6 +515,23 @@
         color: #006e89;
       }
 
+      ${scope} .v-title {
+        word-break: break-all;
+        text-decoration: underline;
+        color: #0085A6;
+        transition: color .15s ease;
+      }
+
+      ${scope} .v-title:hover {
+        color: #006e89;
+      }
+
+      ${scope} .v-meta {
+        color: #888;
+        font-size: 13px;
+        margin-top: 4px;
+      }
+
       ${scope} .empty {
         color: #888;
         padding: 24px 0;
@@ -574,12 +626,8 @@
       </div>
       <div class="panel-body">
         <section class="tab-panel active" data-panel="videos">
-          <div class="row">
-            <input type="text" id="manual" placeholder="输入视频链接">
-            <button id="add">添加</button>
-          </div>
           <table>
-            <thead><tr><th style="width:60%">视频</th><th style="width:25%">观看目标</th><th>操作</th></tr></thead>
+            <thead><tr><th>视频</th><th style="width:20%">观看目标</th><th style="width:8%">操作</th></tr></thead>
             <tbody id="tbody"></tbody>
           </table>
           <div id="empty" class="empty"></div>
@@ -587,7 +635,7 @@
 
         <section class="tab-panel" data-panel="ups">
           <table>
-            <thead><tr><th style="width:55%">UP 主</th><th style="width:30%">UID</th><th>操作</th></tr></thead>
+            <thead><tr><th>UP 主</th><th style="width:30%">UID</th><th style="width:15%">操作</th></tr></thead>
             <tbody id="up-tbody"></tbody>
           </table>
           <div id="up-empty" class="empty"></div>
@@ -641,16 +689,21 @@
       $('[data-count="videos"]').textContent = draftVideos.length;
       tbody.innerHTML = '';
       empty.textContent = '';
-      if (!list.length) { empty.textContent = '（视频列表为空，点击上方“添加”录入链接）'; return; }
-      for (const { url, targetEpisode } of list) {
+      if (!list.length) { empty.textContent = '（视频列表为空，在视频页通过脚本菜单“将当前视频标记为学习视频”添加）'; return; }
+      for (const { url, targetEpisode, title, upName } of list) {
         const tr = document.createElement('tr');
         let tag = '';
         if (url === cur) {
           tr.classList.add('current-video');
           tag = `<span class="tag">当前</span>`;
         }
+        const bvid = extractBvid(url);
+        const meta = [upName, bvid].filter(Boolean).map(escapeHtml).join(' · ');
         tr.innerHTML = `
-          <td>${tag}<a class="url link" href="${url}" target="_blank" rel="noopener noreferrer">${url}</a></td>
+          <td>
+            ${tag}<a class="v-title" href="${url}" target="_blank" rel="noopener noreferrer">${escapeHtml(title || url)}</a>
+            ${meta ? `<div class="v-meta">${meta}</div>` : ''}
+          </td>
           <td><input data-act="target" type="number" min="1" placeholder="未设置" value="${targetEpisode ?? ''}"></td>
           <td><button data-act="del" class="icon-btn danger" title="移除" aria-label="移除">${ICON_TRASH}</button></td>`;
         tr.querySelector('[data-act="del"]').onclick = () => {
@@ -699,12 +752,6 @@
       }
     }
 
-    $('#add').onclick = () => {
-      const k = (() => { try { return normalizeUrl($('#manual').value.trim()); } catch { return ''; } })();
-      if (!k) return alert('请输入有效的视频链接地址');
-      if (!draftVideos.some(item => item.url === k)) { draftVideos.push({ url: k }); renderVideoList(); }
-      $('#manual').value = '';
-    };
     const fileInput = $('#file-all');
     $('#export-all').onclick = () => {
       const content = JSON.stringify({
@@ -1066,7 +1113,7 @@
         const base = currentBaseUrl();
         const list = loadStudyVideos();
         if (list.some(item => item.url === base)) toast('该视频已经标记');
-        else { list.push({ url: base }); saveStudyVideos(list); toast('添加成功'); }
+        else { list.push(buildCurrentVideoEntry(base)); saveStudyVideos(list); toast('添加成功'); }
       });
       GM_registerMenuCommand('将当前UP主标记为学习区UP主', () => {
         const info = getCurrentUpInfo();
