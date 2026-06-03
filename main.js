@@ -632,7 +632,7 @@
       };
     });
 
-    function renderList() {
+    function renderVideoList() {
       const cur = currentBaseUrl();
       const list = draftVideos.slice().sort((a, b) =>
         (b.url === cur) - (a.url === cur) || a.url.localeCompare(b.url));
@@ -655,7 +655,7 @@
           <td><button data-act="del" class="icon-btn danger" title="移除" aria-label="移除">${ICON_TRASH}</button></td>`;
         tr.querySelector('[data-act="del"]').onclick = () => {
           draftVideos = draftVideos.filter(x => x.url !== url);
-          renderList();
+          renderVideoList();
         };
         const targetInput = tr.querySelector('[data-act="target"]');
         targetInput.onchange = () => {
@@ -663,7 +663,7 @@
           const parsed = Number(val);
           const newTarget = val === '' || !Number.isFinite(parsed) || parsed <= 0 ? undefined : Math.floor(parsed);
           draftVideos = draftVideos.map(item => item.url === url ? { ...item, targetEpisode: newTarget } : item);
-          renderList();
+          renderVideoList();
         };
         tbody.appendChild(tr);
       }
@@ -702,7 +702,7 @@
     $('#add').onclick = () => {
       const k = (() => { try { return normalizeUrl($('#manual').value.trim()); } catch { return ''; } })();
       if (!k) return alert('请输入有效的视频链接地址');
-      if (!draftVideos.some(item => item.url === k)) { draftVideos.push({ url: k }); renderList(); }
+      if (!draftVideos.some(item => item.url === k)) { draftVideos.push({ url: k }); renderVideoList(); }
       $('#manual').value = '';
     };
     const fileInput = $('#file-all');
@@ -735,7 +735,7 @@
         } else {
           throw 0;
         }
-        renderList();
+        renderVideoList();
         renderUpList();
         alert('已合并到草稿，点“应用”或“确定”后生效');
       } catch { alert('JSON 格式不正确，请提供包含 videos/ups 字段的 JSON 文件'); }
@@ -745,17 +745,17 @@
       if (confirm('确定要清空全部视频和UP主吗？需点“应用”或“确定”后生效。')) {
         draftVideos = [];
         draftUps = [];
-        renderList();
+        renderVideoList();
         renderUpList();
       }
     };
 
     $('#cancel').onclick = requestClose;
     $('#close').onclick = requestClose;
-    $('#apply').onclick = () => { commitDraft(); renderList(); renderUpList(); };
+    $('#apply').onclick = () => { commitDraft(); renderVideoList(); renderUpList(); };
     $('#ok').onclick = () => { commitDraft(); doClose(); };
 
-    renderList();
+    renderVideoList();
     renderUpList();
 
     return { requestClose };
