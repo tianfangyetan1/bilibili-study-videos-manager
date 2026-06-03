@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         B站学习视频管理
-// @version      1.4.0
+// @version      1.5.0
 // @description  在学习视频中自动关闭弹幕、开启字幕
-// @author       tianfangyetan1 (mod by ChatGPT)
+// @author       tianfangyetan1
 // @match        https://*.bilibili.com/*
 // @grant        GM_registerMenuCommand
 // @grant        GM_getValue
@@ -20,7 +20,7 @@
    ***********************/
   const IS_TOP = window === window.top;
 
-  const LS_KEY = 'bili_auto_sub_whitelist_v1';
+  const VIDEO_KEY = 'bili_study_video_list_v1';
   const UP_KEY = 'bili_study_up_list_v1';
 
   function normalizeEntry(raw, keyFn) {
@@ -120,9 +120,9 @@
   }
   const currentBaseUrl = () => normalizeUrl(location.href);
 
-  function loadWhitelist() {
+  function loadStudyVideos() {
     try {
-      const raw = GM_getValue(LS_KEY, '[]');
+      const raw = GM_getValue(VIDEO_KEY, '[]');
       const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
       return normalizeList(parsed, normalizeUrl);
     } catch { return []; }
@@ -134,20 +134,20 @@
       return normalizeUpList(parsed);
     } catch { return []; }
   }
-  function saveWhitelist(list) {
-    GM_setValue(LS_KEY, JSON.stringify(normalizeList(list, normalizeUrl)));
+  function saveStudyVideos(list) {
+    GM_setValue(VIDEO_KEY, JSON.stringify(normalizeList(list, normalizeUrl)));
   }
   function saveStudyUps(list) {
     GM_setValue(UP_KEY, JSON.stringify(normalizeUpList(list)));
   }
-  function getWhitelistEntry(base = currentBaseUrl()) {
+  function getStudyVideoEntry(base = currentBaseUrl()) {
     try {
       const key = normalizeUrl(base);
-      return loadWhitelist().find(item => item.url === key);
+      return loadStudyVideos().find(item => item.url === key);
     } catch { return undefined; }
   }
-  function isWhitelisted(base = currentBaseUrl()) {
-    return !!getWhitelistEntry(base);
+  function isStudyVideoMarked(base = currentBaseUrl()) {
+    return !!getStudyVideoEntry(base);
   }
 
   function getCurrentUpInfo() {
@@ -168,7 +168,7 @@
     return loadStudyUps().some(item => item.uid === info.uid);
   }
 
-  const isStudyVideo = () => isWhitelisted() || isStudyUp();
+  const isStudyVideo = () => isStudyVideoMarked() || isStudyUp();
 
   function toast(msg, ms = 1500) {
     try {
@@ -195,10 +195,38 @@
   /***********************
    * 管理页
    ***********************/
+  const ICON_CLOSE = `<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+  const ICON_TRASH = `<svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>`;
+
   function buildManagerContent(container, { onClose, scopeSelector = '' } = {}) {
     container.innerHTML = '';
 
     const scope = scopeSelector || ':root';
+
+    /***** 草稿状态：编辑只动草稿，确定/应用时才写回存储 *****/
+    let draftVideos = loadStudyVideos();
+    let draftUps = loadStudyUps();
+    const snapshot = () => JSON.stringify({ v: loadStudyVideos(), u: loadStudyUps() });
+    let savedSnapshot = snapshot();
+    const isDirty = () =>
+      JSON.stringify({ v: normalizeList(draftVideos, normalizeUrl), u: normalizeUpList(draftUps) }) !== savedSnapshot;
+
+    // 唯一保存入口：一次性写回两份草稿并刷新基线
+    function commitDraft() {
+      saveStudyVideos(draftVideos);
+      saveStudyUps(draftUps);
+      draftVideos = loadStudyVideos();   // 回读归一化结果，保持草稿与存储一致
+      draftUps = loadStudyUps();
+      savedSnapshot = snapshot();
+    }
+    const doClose = () => {
+      if (onClose) { onClose(); }
+      else { history.length > 1 ? history.back() : (location.href = 'https://www.bilibili.com/'); }
+    };
+    const requestClose = () => {
+      if (isDirty() && !confirm('有未保存的改动，确定放弃吗？')) return;
+      doClose();
+    };
 
     const style = document.createElement('style');
     style.textContent = `
@@ -206,13 +234,119 @@
         color-scheme: light dark;
         font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
         font-size: 15px;
-        line-height: 1;
+        line-height: 1.4;
         color: black;
       }
 
-      ${scope} h1 {
+      ${scope} .bili-manager-panel {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+      }
+
+      ${scope} .panel-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 18px 24px;
+      }
+
+      ${scope} .panel-header h1 {
         font-size: 20px;
-        margin: 0 0 12px;
+        margin: 0;
+        flex: 1;
+      }
+
+      ${scope} .tabs {
+        display: flex;
+        gap: 4px;
+        padding: 0 24px;
+        border-bottom: 1px solid rgba(127, 127, 127, .2);
+      }
+
+      ${scope} .tab {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        box-sizing: border-box;
+        width: 104px;
+        height: 40px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 8px 8px 0 0;
+        background: transparent;
+        color: #888;
+        cursor: pointer;
+        font-size: 15px;
+        transition: color .15s ease, background-color .15s ease;
+      }
+
+      ${scope} .tab::after {
+        content: '';
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        bottom: -1px;
+        height: 2px;
+        border-radius: 2px;
+        background: #0085A6;
+        transform: scaleX(0);
+        transition: transform .18s ease;
+      }
+
+      ${scope} .tab:hover {
+        color: inherit;
+        background: rgba(127, 127, 127, .1);
+      }
+
+      ${scope} .tab.active {
+        color: #0085A6;
+        font-weight: 600;
+        background: rgba(0, 133, 166, .1);
+      }
+
+      ${scope} .tab.active::after {
+        transform: scaleX(1);
+      }
+
+      ${scope} .tab-count {
+        min-width: 18px;
+        padding: 1px 5px;
+        border-radius: 999px;
+        background: rgba(127, 127, 127, .18);
+        color: #888;
+        font-size: 12px;
+        font-weight: 400;
+        transition: background-color .15s ease, color .15s ease;
+      }
+
+      ${scope} .tab.active .tab-count {
+        background: #0085A6;
+        color: #fff;
+      }
+
+      ${scope} .panel-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: auto;
+        padding: 20px 24px;
+      }
+
+      ${scope} .tab-panel {
+        display: none;
+        animation: bili-fade .18s ease;
+      }
+
+      ${scope} .tab-panel.active {
+        display: block;
+      }
+
+      @keyframes bili-fade {
+        from { opacity: 0; transform: translateY(4px); }
+        to { opacity: 1; transform: none; }
       }
 
       ${scope} .row {
@@ -220,7 +354,7 @@
         gap: 8px;
         align-items: center;
         flex-wrap: wrap;
-        margin: 8px 0 16px;
+        margin: 0 0 16px;
       }
 
       ${scope} input[type=text] {
@@ -230,6 +364,19 @@
         border-radius: 10px;
         background: rgba(127, 127, 127, .05);
         color: inherit;
+        transition: border-color .15s ease, box-shadow .15s ease;
+      }
+
+      ${scope} input[type=text]:hover,
+      ${scope} .bili-manager-panel input[type=number]:hover {
+        border-color: rgba(127, 127, 127, .7);
+      }
+
+      ${scope} input[type=text]:focus,
+      ${scope} .bili-manager-panel input[type=number]:focus {
+        outline: none;
+        border-color: #0085A6;
+        box-shadow: 0 0 0 3px rgba(0, 133, 166, .18);
       }
 
       ${scope} button {
@@ -240,10 +387,58 @@
         background: rgba(127, 127, 127, .08);
         cursor: pointer;
         color: inherit;
+        transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
       }
 
       ${scope} button:hover {
-        filter: brightness(1.05);
+        background: rgba(127, 127, 127, .16);
+        border-color: rgba(127, 127, 127, .6);
+      }
+
+      ${scope} button:active {
+        background: rgba(127, 127, 127, .28);
+      }
+
+      ${scope} button.primary {
+        border-color: #0085A6;
+        background: #0085A6;
+        color: #fff;
+      }
+
+      ${scope} button.primary:hover {
+        background: #0098bd;
+      }
+
+      ${scope} button.primary:active {
+        background: #006e89;
+      }
+
+      ${scope} .icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        padding: 0;
+      }
+
+      ${scope} .icon-btn .icon {
+        display: block;
+      }
+
+      ${scope} .danger {
+        border-color: rgba(220, 38, 38, .4);
+        background: rgba(220, 38, 38, .08);
+        color: #dc2626;
+      }
+
+      ${scope} .danger:hover {
+        background: rgba(220, 38, 38, .18);
+        border-color: rgba(220, 38, 38, .7);
+      }
+
+      ${scope} .danger:active {
+        background: rgba(220, 38, 38, .3);
       }
 
       ${scope} table {
@@ -256,10 +451,21 @@
         border-bottom: 1px solid rgba(127, 127, 127, .2);
         padding: 10px;
         text-align: left;
+        vertical-align: middle;
       }
 
       ${scope} th {
         font-weight: 600;
+        color: #888;
+        font-size: 13px;
+      }
+
+      ${scope} tbody tr {
+        transition: background-color .15s ease;
+      }
+
+      ${scope} tbody tr:hover {
+        background-color: rgba(127, 127, 127, .07);
       }
 
       ${scope} .url {
@@ -267,31 +473,23 @@
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
         text-decoration: underline;
         color: #0085A6;
+        transition: color .15s ease;
+      }
+
+      ${scope} .url:hover {
+        color: #006e89;
       }
 
       ${scope} .empty {
         color: #888;
         padding: 24px 0;
+        text-align: center;
       }
 
       ${scope} .hint {
         color: #888;
-        font-size: 12px;
-        margin: 8px 0 16px;
-      }
-
-      ${scope} .muted {
-        color: #888;
-        font-size: 12px;
-      }
-
-      ${scope} .danger {
-        border-color: rgba(255, 0, 0, .4);
-        background: rgba(255, 0, 0, .08);
-      }
-
-      ${scope} .right {
-        margin-left: auto;
+        font-size: 13px;
+        margin: 0 0 16px;
       }
 
       ${scope} .bili-manager-actions {
@@ -306,7 +504,11 @@
       }
 
       ${scope} .current-video {
-        background-color: #0085a617
+        background-color: #0085a617;
+      }
+
+      ${scope} .current-video:hover {
+        background-color: #0085a626;
       }
 
       ${scope} .tag {
@@ -315,6 +517,7 @@
         padding: 4px 6px;
         border-radius: 6px;
         margin-right: 8px;
+        font-size: 12px;
       }
 
       ${scope} .bili-manager-panel input[type='number'] {
@@ -323,82 +526,143 @@
         border: 1px solid rgba(127, 127, 127, .4);
         padding: 8px 10px;
         border-radius: 10px;
+        color: inherit;
+        transition: border-color .15s ease, box-shadow .15s ease;
       }
 
-      ${scope} h2 {
-        margin: 24px 0 15px;
-        font-size: 20px;
+      ${scope} .settings-section {
+        margin: 0 0 24px;
+      }
+
+      ${scope} .settings-section h3 {
+        margin: 0 0 6px;
+        font-size: 15px;
+      }
+
+      ${scope} .panel-footer {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 14px 24px;
+        border-top: 1px solid rgba(127, 127, 127, .2);
+      }
+
+      ${scope} .panel-footer .spacer {
+        flex: 1;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        ${scope} *,
+        ${scope} *::after {
+          transition: none !important;
+          animation: none !important;
+        }
       }`;
     container.appendChild(style);
 
     const panel = document.createElement('div');
     panel.className = 'bili-manager-panel';
     panel.insertAdjacentHTML('beforeend', `
-      <div class="row">
-        <h1 style="margin:0">B站学习视频管理</h1>
-        <div class="bili-manager-actions right">
-          <button id="back">${onClose ? '关闭' : '返回'}</button>
-        </div>
+      <div class="panel-header">
+        <h1>B站学习视频管理</h1>
+        <button id="close" class="icon-btn" title="关闭" aria-label="关闭">${ICON_CLOSE}</button>
       </div>
-      <h2>视频链接</h2>
-      <div class="row">
-        <input type="text" id="manual" placeholder="输入视频链接">
-        <button id="add">添加</button>
+      <div class="tabs">
+        <button class="tab active" data-tab="videos">视频 <span class="tab-count" data-count="videos">0</span></button>
+        <button class="tab" data-tab="ups">UP 主 <span class="tab-count" data-count="ups">0</span></button>
+        <button class="tab" data-tab="settings">设置</button>
       </div>
-      <div>
-        <table>
-          <thead><tr><th style="width:55%">视频</th><th style="width:23%">观看目标</th><th>操作</th></tr></thead>
-          <tbody id="tbody"></tbody>
-        </table>
-        <div id="empty" class="empty"></div>
+      <div class="panel-body">
+        <section class="tab-panel active" data-panel="videos">
+          <div class="row">
+            <input type="text" id="manual" placeholder="输入视频链接">
+            <button id="add">添加</button>
+          </div>
+          <table>
+            <thead><tr><th style="width:60%">视频</th><th style="width:25%">观看目标</th><th>操作</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+          <div id="empty" class="empty"></div>
+        </section>
+
+        <section class="tab-panel" data-panel="ups">
+          <table>
+            <thead><tr><th style="width:55%">UP 主</th><th style="width:30%">UID</th><th>操作</th></tr></thead>
+            <tbody id="up-tbody"></tbody>
+          </table>
+          <div id="up-empty" class="empty"></div>
+        </section>
+
+        <section class="tab-panel" data-panel="settings">
+          <div class="settings-section">
+            <h3>导出</h3>
+            <div class="hint">把已保存的视频与 UP 主导出为 JSON 文件。</div>
+            <button id="export-all">导出 JSON</button>
+          </div>
+          <div class="settings-section">
+            <h3>导入</h3>
+            <div class="hint">从本地 JSON 合并数据，需点“应用”或“确定”后生效。</div>
+            <button id="import-all">从本地 JSON 导入</button>
+          </div>
+          <div class="settings-section">
+            <h3>清空</h3>
+            <div class="hint">清空全部视频和 UP 主，需点“应用”或“确定”后生效。</div>
+            <button id="clear-all" class="danger">清空全部</button>
+          </div>
+          <input type="file" id="file-all" accept="application/json">
+        </section>
       </div>
-      <h2>学习区 UP 主</h2>
-      <div>
-        <table>
-          <thead><tr><th style="width:55%">UP 主</th><th style="width:23%">UID</th><th>操作</th></tr></thead>
-          <tbody id="up-tbody"></tbody>
-        </table>
-        <div id="up-empty" class="empty"></div>
+      <div class="panel-footer">
+        <span class="spacer"></span>
+        <button id="cancel">取消</button>
+        <button id="apply">应用</button>
+        <button id="ok" class="primary">确定</button>
       </div>
-      <div class="row" style="margin:24px 0 0;">
-        <div class="bili-manager-actions">
-          <button id="export-all">导出 JSON</button>
-          <button id="import-all">从本地 JSON 导入</button>
-          <button id="clear-all" class="danger">清空全部</button>
-        </div>
-      </div>
-      <input type="file" id="file-all" accept="application/json">
     `);
     container.appendChild(panel);
 
     const $ = s => panel.querySelector(s);
 
+    /***** 标签页切换 *****/
+    panel.querySelectorAll('.tab').forEach(tab => {
+      tab.onclick = () => {
+        const name = tab.dataset.tab;
+        panel.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t === tab));
+        panel.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.dataset.panel === name));
+      };
+    });
+
     function renderList() {
-      const list = loadWhitelist().slice().sort((a, b) => a.url.localeCompare(b.url));
+      const cur = currentBaseUrl();
+      const list = draftVideos.slice().sort((a, b) =>
+        (b.url === cur) - (a.url === cur) || a.url.localeCompare(b.url));
       const tbody = $('#tbody');
       const empty = $('#empty');
+      $('[data-count="videos"]').textContent = draftVideos.length;
       tbody.innerHTML = '';
       empty.textContent = '';
       if (!list.length) { empty.textContent = '（视频列表为空，点击上方“添加”录入链接）'; return; }
       for (const { url, targetEpisode } of list) {
         const tr = document.createElement('tr');
-        let tag = ''
-        if (url === currentBaseUrl()) {
-          tr.classList.add('current-video')
-          tag = `<span class="tag">当前</span>`
+        let tag = '';
+        if (url === cur) {
+          tr.classList.add('current-video');
+          tag = `<span class="tag">当前</span>`;
         }
         tr.innerHTML = `
           <td>${tag}<a class="url link" href="${url}" target="_blank" rel="noopener noreferrer">${url}</a></td>
           <td><input data-act="target" type="number" min="1" placeholder="未设置" value="${targetEpisode ?? ''}"></td>
-          <td><button data-act="del">移除</button></td>`;
-        tr.querySelector('[data-act="del"]').onclick = () => { saveWhitelist(loadWhitelist().filter(x => x.url !== url)); renderList(); };
+          <td><button data-act="del" class="icon-btn danger" title="移除" aria-label="移除">${ICON_TRASH}</button></td>`;
+        tr.querySelector('[data-act="del"]').onclick = () => {
+          draftVideos = draftVideos.filter(x => x.url !== url);
+          renderList();
+        };
         const targetInput = tr.querySelector('[data-act="target"]');
         targetInput.onchange = () => {
           const val = targetInput.value.trim();
           const parsed = Number(val);
           const newTarget = val === '' || !Number.isFinite(parsed) || parsed <= 0 ? undefined : Math.floor(parsed);
-          const list = loadWhitelist().map(item => item.url === url ? { ...item, targetEpisode: newTarget } : item);
-          saveWhitelist(list);
+          draftVideos = draftVideos.map(item => item.url === url ? { ...item, targetEpisode: newTarget } : item);
           renderList();
         };
         tbody.appendChild(tr);
@@ -406,10 +670,12 @@
     }
 
     function renderUpList() {
-      const list = loadStudyUps().slice().sort((a, b) => a.name.localeCompare(b.name));
+      const current = getCurrentUpInfo();
+      const list = draftUps.slice().sort((a, b) =>
+        (current && b.uid === current.uid) - (current && a.uid === current.uid) || a.name.localeCompare(b.name));
       const tbody = $('#up-tbody');
       const empty = $('#up-empty');
-      const current = getCurrentUpInfo();
+      $('[data-count="ups"]').textContent = draftUps.length;
       tbody.innerHTML = '';
       empty.textContent = '';
       if (!list.length) { empty.textContent = '（UP 主列表为空，点击上方菜单或导入 JSON 添加）'; return; }
@@ -424,9 +690,9 @@
         tr.innerHTML = `
           <td>${tag}${name}</td>
           <td>${uid}</td>
-          <td><button data-act="del-up">移除</button></td>`;
+          <td><button data-act="del-up" class="icon-btn danger" title="移除" aria-label="移除">${ICON_TRASH}</button></td>`;
         tr.querySelector('[data-act="del-up"]').onclick = () => {
-          saveStudyUps(loadStudyUps().filter(item => item.uid !== uid));
+          draftUps = draftUps.filter(item => item.uid !== uid);
           renderUpList();
         };
         tbody.appendChild(tr);
@@ -436,14 +702,13 @@
     $('#add').onclick = () => {
       const k = (() => { try { return normalizeUrl($('#manual').value.trim()); } catch { return ''; } })();
       if (!k) return alert('请输入有效的视频链接地址');
-      const list = loadWhitelist();
-      if (!list.some(item => item.url === k)) { list.push({ url: k }); saveWhitelist(list); renderList(); }
+      if (!draftVideos.some(item => item.url === k)) { draftVideos.push({ url: k }); renderList(); }
       $('#manual').value = '';
     };
     const fileInput = $('#file-all');
     $('#export-all').onclick = () => {
       const content = JSON.stringify({
-        videos: loadWhitelist(),
+        videos: loadStudyVideos(),
         ups: loadStudyUps(),
       }, null, 2);
       const blob = new Blob([content], { type: 'application/json' });
@@ -462,40 +727,38 @@
       try {
         const text = await file.text();
         const parsed = JSON.parse(text);
-        if (Array.isArray(parsed)) {
-          saveWhitelist(normalizeList([...loadWhitelist(), ...parsed], normalizeUrl));
-        } else if (parsed && typeof parsed === 'object') {
-          const videoCandidates = Array.isArray(parsed.videos) ? parsed.videos
-            : Array.isArray(parsed.links) ? parsed.links
-              : Array.isArray(parsed.urls) ? parsed.urls : [];
-          const upCandidates = Array.isArray(parsed.ups) ? parsed.ups
-            : Array.isArray(parsed.upList) ? parsed.upList : [];
-          saveWhitelist(normalizeList([...loadWhitelist(), ...videoCandidates], normalizeUrl));
-          saveStudyUps(normalizeUpList([...loadStudyUps(), ...upCandidates]));
+        if (parsed && typeof parsed === 'object') {
+          const videoCandidates = Array.isArray(parsed.videos) ? parsed.videos : [];
+          const upCandidates = Array.isArray(parsed.ups) ? parsed.ups : [];
+          draftVideos = normalizeList([...draftVideos, ...videoCandidates], normalizeUrl);
+          draftUps = normalizeUpList([...draftUps, ...upCandidates]);
         } else {
           throw 0;
         }
         renderList();
         renderUpList();
-        alert('导入完成，已自动处理重复项');
-      } catch { alert('JSON 格式不正确，请提供包含数组或包含 videos/ups 字段的 JSON 文件'); }
+        alert('已合并到草稿，点“应用”或“确定”后生效');
+      } catch { alert('JSON 格式不正确，请提供包含 videos/ups 字段的 JSON 文件'); }
       fileInput.value = '';
     };
     $('#clear-all').onclick = () => {
-      if (confirm('确定要清空全部视频和UP主吗？此操作不可撤销。')) {
-        saveWhitelist([]);
-        saveStudyUps([]);
+      if (confirm('确定要清空全部视频和UP主吗？需点“应用”或“确定”后生效。')) {
+        draftVideos = [];
+        draftUps = [];
         renderList();
         renderUpList();
       }
     };
-    $('#back').onclick = () => {
-      if (onClose) { onClose(); }
-      else { history.length > 1 ? history.back() : (location.href = 'https://www.bilibili.com/'); }
-    };
+
+    $('#cancel').onclick = requestClose;
+    $('#close').onclick = requestClose;
+    $('#apply').onclick = () => { commitDraft(); renderList(); renderUpList(); };
+    $('#ok').onclick = () => { commitDraft(); doClose(); };
 
     renderList();
     renderUpList();
+
+    return { requestClose };
   }
 
   function showManagerModal() {
@@ -507,15 +770,15 @@
     overlay.style.cssText = 'position:fixed;z-index:2147483647;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;';
 
     const modal = document.createElement('div');
-    modal.style.cssText = 'background: var(--bili-manager-bg, #fff); color: inherit; border-radius:12px; padding:24px; box-shadow:0 10px 45px rgba(0,0,0,.18);width: min(1040px, 96vw); max-height:90vh; overflow:auto; ';
+    modal.style.cssText = 'background: var(--bili-manager-bg, #fff); color: inherit; border-radius:12px; box-shadow:0 10px 45px rgba(0,0,0,.18); width: min(1040px, 96vw); height: 90vh; overflow:hidden; display:flex; flex-direction:column;';
     overlay.appendChild(modal);
 
-    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
-
-    buildManagerContent(modal, {
+    const api = buildManagerContent(modal, {
       onClose: () => overlay.remove(),
       scopeSelector: '#bili-study-manager-modal',
     });
+
+    overlay.addEventListener('click', e => { if (e.target === overlay) api.requestClose(); });
 
     document.body.appendChild(overlay);
   }
@@ -730,7 +993,7 @@
     // 5. 更新显示内容
     const updateDisplay = () => {
       try {
-        const entry = getWhitelistEntry();
+        const entry = getStudyVideoEntry();
         const { remainingTime, totalDuration, progressPercent } = calculateTime(entry?.targetEpisode);
         const finished = remainingTime <= 1;
         const barColor = finished ? '#67c23a' : '#00a1d6';
@@ -801,9 +1064,9 @@
           return;
         }
         const base = currentBaseUrl();
-        const list = loadWhitelist();
+        const list = loadStudyVideos();
         if (list.some(item => item.url === base)) toast('该视频已经标记');
-        else { list.push({ url: base }); saveWhitelist(list); toast('添加成功'); }
+        else { list.push({ url: base }); saveStudyVideos(list); toast('添加成功'); }
       });
       GM_registerMenuCommand('将当前UP主标记为学习区UP主', () => {
         const info = getCurrentUpInfo();
@@ -823,11 +1086,11 @@
   if (!isVideoPage()) return;
 
   async function onEnterOrChangeP(reason = 'enter') {
-    const whiteEntry = getWhitelistEntry();
+    const studyVideoEntry = getStudyVideoEntry();
     const studyCheck = () => isStudyVideo();
 
     // 显示合集剩余时间
-    if (whiteEntry && reason === 'enter') {
+    if (studyVideoEntry && reason === 'enter') {
       displayRemainingTime()
     }
 
