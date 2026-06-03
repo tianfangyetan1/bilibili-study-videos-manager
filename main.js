@@ -517,7 +517,6 @@
 
       ${scope} .v-title {
         word-break: break-all;
-        text-decoration: underline;
         color: #0085A6;
         transition: color .15s ease;
       }
