@@ -517,12 +517,11 @@
 
       ${scope} .v-title {
         word-break: break-all;
-        color: #0085A6;
         transition: color .15s ease;
       }
 
       ${scope} .v-title:hover {
-        color: #006e89;
+        color: #0085a6;
       }
 
       ${scope} .v-meta {
