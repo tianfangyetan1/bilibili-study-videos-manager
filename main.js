@@ -593,7 +593,7 @@
       ${scope} .panel-footer {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 12px;
         padding: 14px 24px;
         border-top: 1px solid rgba(127, 127, 127, .2);
       }
