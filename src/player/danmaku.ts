@@ -2,7 +2,10 @@ import { isVisible } from '../utils'
 
 type DanmakuState = 'on' | 'off' | 'unknown'
 
-// 状态判定：仅用两个元素判定；点击 checkbox 执行切换
+/**
+ * 读取弹幕开关状态：仅用弹幕横幅与输入框两个元素判定。
+ * @returns `'on'` 开 / `'off'` 关 / `'unknown'` 无法判定。
+ */
 export function readDanmakuState(): DanmakuState {
   const banner = document.querySelector('.bpx-player-dm-wrap')
   const input = document.querySelector('.bpx-player-dm-input')
@@ -18,7 +21,12 @@ export function readDanmakuState(): DanmakuState {
   return 'unknown'
 }
 
-// 设定到目标状态（true=开 / false=关）
+/**
+ * 通过点击开关把弹幕切换到目标状态，并在超时窗口内轮询确认。
+ * @param on 目标状态：`true` 开 / `false` 关。
+ * @param options.timeout 最大尝试时长（毫秒），默认 8000。
+ * @returns 是否在超时前达到目标状态。
+ */
 export async function ensureDanmaku(
   on: boolean,
   { timeout = 8000 }: { timeout?: number } = {},

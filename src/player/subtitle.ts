@@ -1,5 +1,9 @@
 import { sleep } from '../utils'
 
+/**
+ * 在多种播放器版本中定位字幕按钮。
+ * @returns 字幕按钮元素；未找到时返回 `null`。
+ */
 export function querySubtitleBtn(): HTMLElement | null {
   return document.querySelector(
     [
@@ -12,6 +16,10 @@ export function querySubtitleBtn(): HTMLElement | null {
   )
 }
 
+/**
+ * 打开字幕菜单并选中首个语言项以开启字幕。
+ * @returns 成功选中语言项返回 `true`；未找到按钮或语言项返回 `false`。
+ */
 export async function clickSubtitle(): Promise<boolean> {
   const menuBtn = document.querySelector<HTMLElement>(
     '.bpx-player-ctrl-subtitle',
