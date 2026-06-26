@@ -1,0 +1,384 @@
+:host {
+  color-scheme: light dark;
+  font-family: 'MiSans', sans-serif;
+  font-size: 15px;
+  line-height: 1.4;
+  color: black;
+}
+
+.bili-manager-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 24px;
+}
+
+.panel-header h1 {
+  font-size: 20px;
+  margin: 0;
+  flex: 1;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 24px;
+  border-bottom: 1px solid rgba(127, 127, 127, 0.2);
+}
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  box-sizing: border-box;
+  width: 104px;
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: #888;
+  cursor: pointer;
+  font-size: 15px;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.tab::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: #0085a6;
+  transform: scaleX(0);
+  transition: transform 0.18s ease;
+}
+
+.tab:hover {
+  color: inherit;
+  background: rgba(127, 127, 127, 0.1);
+}
+
+.tab.active {
+  color: #0085a6;
+  font-weight: 600;
+  background: rgba(0, 133, 166, 0.1);
+}
+
+.tab.active::after {
+  transform: scaleX(1);
+}
+
+.tab-count {
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.18);
+  color: #888;
+  font-size: 12px;
+  font-weight: 400;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+  font-family: 'MiSans';
+}
+
+.tab.active .tab-count {
+  background: #0085a6;
+  color: #fff;
+}
+
+.panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px 24px;
+}
+
+.tab-panel {
+  animation: bili-fade 0.3s ease;
+}
+
+@keyframes bili-fade {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+}
+
+input[type='text'] {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid rgba(127, 127, 127, 0.4);
+  border-radius: 10px;
+  background: rgba(127, 127, 127, 0.05);
+  color: inherit;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+input[type='text']:hover,
+.bili-manager-panel input[type='number']:hover {
+  border-color: rgba(127, 127, 127, 0.7);
+}
+
+input[type='text']:focus,
+.bili-manager-panel input[type='number']:focus {
+  outline: none;
+  border-color: #0085a6;
+  box-shadow: 0 0 0 3px rgba(0, 133, 166, 0.18);
+}
+
+button {
+  height: 36px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(127, 127, 127, 0.4);
+  background: rgba(127, 127, 127, 0.08);
+  cursor: pointer;
+  color: inherit;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+button:hover {
+  background: rgba(127, 127, 127, 0.16);
+  border-color: rgba(127, 127, 127, 0.6);
+}
+
+button:active {
+  background: rgba(127, 127, 127, 0.28);
+}
+
+button.primary {
+  border-color: #0085a6;
+  background: #0085a6;
+  color: #fff;
+}
+
+button.primary:hover {
+  background: #0098bd;
+}
+
+button.primary:active {
+  background: #006e89;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+
+.icon-btn .icon {
+  display: block;
+}
+
+.danger {
+  border-color: rgba(220, 38, 38, 0.4);
+  background: rgba(220, 38, 38, 0.08);
+  color: #dc2626;
+}
+
+.danger:hover {
+  background: rgba(220, 38, 38, 0.18);
+  border-color: rgba(220, 38, 38, 0.7);
+}
+
+.danger:active {
+  background: rgba(220, 38, 38, 0.3);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  border-bottom: 1px solid rgba(127, 127, 127, 0.2);
+  padding: 10px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+th {
+  font-weight: 600;
+  color: #888;
+  font-size: 13px;
+}
+
+tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+tbody tr:hover {
+  background-color: rgba(127, 127, 127, 0.07);
+}
+
+.url {
+  word-break: break-all;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  text-decoration: underline;
+  color: #0085a6;
+  transition: color 0.15s ease;
+}
+
+.url:hover {
+  color: #006e89;
+}
+
+.v-title {
+  word-break: break-all;
+  transition: color 0.15s ease;
+  color: black;
+  text-decoration: none;
+}
+
+.v-title:hover {
+  color: #0085a6;
+}
+
+.v-meta {
+  color: #888;
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+.empty {
+  color: #888;
+  padding: 24px 0;
+  text-align: center;
+}
+
+.hint {
+  color: #888;
+  font-size: 13px;
+  margin: 0 0 16px;
+}
+
+.bili-manager-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+input[type='file'] {
+  display: none;
+}
+
+.current-video {
+  background-color: #0085a617;
+}
+
+.current-video:hover {
+  background-color: #0085a626;
+}
+
+.tag {
+  background-color: #0085a6;
+  color: white;
+  padding: 4px 6px;
+  border-radius: 6px;
+  margin-right: 8px;
+  font-size: 12px;
+}
+
+.bili-manager-panel input[type='number'] {
+  width: 120px;
+  background-color: rgba(127, 127, 127, 0.05);
+  border: 1px solid rgba(127, 127, 127, 0.4);
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: inherit;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+  font-family: 'MiSans';
+}
+
+.settings-section {
+  margin: 0 0 24px;
+}
+
+.settings-section h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.panel-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 24px;
+  border-top: 1px solid rgba(127, 127, 127, 0.2);
+}
+
+.panel-footer .spacer {
+  flex: 1;
+}
+
+/* overlay + modal 外壳（原 showManagerModal 内联样式迁入） */
+.bili-manager-overlay {
+  position: fixed;
+  z-index: 2147483647;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.bili-manager-modal {
+  background: var(--bili-manager-bg, #fff);
+  color: inherit;
+  border-radius: 12px;
+  box-shadow: 0 10px 45px rgba(0, 0, 0, 0.18);
+  width: min(1040px, 96vw);
+  height: 90vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
