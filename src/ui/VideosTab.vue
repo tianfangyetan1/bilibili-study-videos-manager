@@ -1,16 +1,24 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { VideoEntry } from '../types'
+import { computed, ref } from 'vue'
+import type { VideoEntry, VideoStats } from '../types'
 import { currentBaseUrl } from '../page'
 import { extractBvid } from '../dom-info'
+import { loadStudyStats } from '../storage'
 
 const props = defineProps<{ videos: VideoEntry[] }>()
 const emit = defineEmits<{
   delete: [url: string]
-  setTarget: [url: string, target: number | undefined]
+  openStats: [url: string]
 }>()
 
 const cur = currentBaseUrl()
+
+// 统计为独立存储、非草稿；面板/Tab 重新挂载时读取一次即可。
+const statsMap = computed(() => {
+  const map = new Map<string, VideoStats>()
+  for (const s of loadStudyStats()) map.set(s.url, s)
+  return map
+})
 
 const sortedList = computed(() =>
   props.videos
@@ -30,29 +38,104 @@ const sortedList = computed(() =>
 const metaOf = (entry: VideoEntry) =>
   [entry.upName, extractBvid(entry.url)].filter(Boolean).join(' · ')
 
+interface Progress {
+  started: boolean
+  episode: number
+  total: number
+  percent: number // 按时长
+  reached: boolean // 已达目标
+}
+
 /**
- * 观看目标输入框变更处理：归一化为正整数或 `undefined` 后向上抛出。
- * @param url 视频 URL 主键。
- * @param event input change 事件。
+ * 由统计推导列表进度：集数取最后一天记录，进度条按时长。
+ * @param entry 视频记录。
  */
-function onTargetChange(url: string, event: Event) {
-  const val = (event.target as HTMLInputElement).value.trim()
-  const parsed = Number(val)
-  const newTarget =
-    val === '' || !Number.isFinite(parsed) || parsed <= 0
-      ? undefined
-      : Math.floor(parsed)
-  emit('setTarget', url, newTarget)
+function progressOf(entry: VideoEntry): Progress {
+  const stats = statsMap.value.get(entry.url)
+  const last = stats?.days.length
+    ? stats.days[stats.days.length - 1]
+    : undefined
+  if (!stats || !last) {
+    return {
+      started: false,
+      episode: 0,
+      total: stats?.episodeCount ?? 0,
+      percent: 0,
+      reached: false,
+    }
+  }
+  const percent = stats.totalDuration
+    ? Math.min(100, (last.positionSec / stats.totalDuration) * 100)
+    : 0
+  const reached = !!entry.targetEpisode && last.episode >= entry.targetEpisode
+  return {
+    started: true,
+    episode: last.episode,
+    total: stats.episodeCount,
+    percent,
+    reached,
+  }
+}
+
+// ---- 批量选择 ----
+const selected = ref<Set<string>>(new Set())
+
+const allSelected = computed(
+  () =>
+    sortedList.value.length > 0 &&
+    sortedList.value.every((e) => selected.value.has(e.url)),
+)
+const someSelected = computed(
+  () => selected.value.size > 0 && !allSelected.value,
+)
+
+/** 切换单行选中。 */
+function toggle(url: string) {
+  const next = new Set(selected.value)
+  next.has(url) ? next.delete(url) : next.add(url)
+  selected.value = next
+}
+
+/** 全选 / 取消全选。 */
+function toggleAll() {
+  selected.value = allSelected.value
+    ? new Set()
+    : new Set(sortedList.value.map((e) => e.url))
+}
+
+/** 删除所选：逐条上抛删除事件（走草稿，确定/应用时写回），并清空选中。 */
+function deleteSelected() {
+  for (const url of selected.value) emit('delete', url)
+  selected.value = new Set()
+}
+
+/** 取消选择。 */
+function cancelSelect() {
+  selected.value = new Set()
 }
 </script>
 
 <template>
+  <div v-if="selected.size" class="batch-bar">
+    <span class="batch-info">已选 {{ selected.size }} 项</span>
+    <button class="danger" @click="deleteSelected">删除所选</button>
+    <button @click="cancelSelect">取消</button>
+  </div>
+
   <table>
     <thead>
       <tr>
+        <th class="col-check">
+          <input
+            type="checkbox"
+            :checked="allSelected"
+            :indeterminate="someSelected"
+            aria-label="全选"
+            @change="toggleAll"
+          />
+        </th>
         <th>视频</th>
-        <th style="width: 20%">观看目标</th>
-        <th style="width: 8%">操作</th>
+        <th style="width: 34%">进度</th>
       </tr>
     </thead>
     <tbody>
@@ -61,6 +144,14 @@ function onTargetChange(url: string, event: Event) {
         :key="entry.url"
         :class="{ 'current-video': entry.url === cur }"
       >
+        <td class="col-check">
+          <input
+            type="checkbox"
+            :checked="selected.has(entry.url)"
+            :aria-label="entry.title || entry.url"
+            @change="toggle(entry.url)"
+          />
+        </td>
         <td>
           <span v-if="entry.url === cur" class="tag">当前</span>
           <a
@@ -72,36 +163,51 @@ function onTargetChange(url: string, event: Event) {
           >
           <div v-if="metaOf(entry)" class="v-meta">{{ metaOf(entry) }}</div>
         </td>
-        <td>
-          <input
-            type="number"
-            min="1"
-            placeholder="未设置"
-            :value="entry.targetEpisode ?? ''"
-            @change="onTargetChange(entry.url, $event)"
-          />
-        </td>
-        <td>
-          <button
-            class="icon-btn danger"
-            title="移除"
-            aria-label="移除"
-            @click="emit('delete', entry.url)"
+        <td class="col-progress">
+          <div
+            class="progress-cell"
+            role="button"
+            tabindex="0"
+            title="查看学习统计"
+            @click="emit('openStats', entry.url)"
+            @keydown.enter="emit('openStats', entry.url)"
           >
-            <svg
-              class="icon"
-              viewBox="0 0 24 24"
-              width="16"
-              height="16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
-            </svg>
-          </button>
+            <template v-if="progressOf(entry).started">
+              <div class="progress-head">
+                <span class="progress-eps"
+                  >{{ progressOf(entry).episode }} /
+                  {{ progressOf(entry).total }} 集</span
+                >
+                <span v-if="progressOf(entry).reached" class="progress-reached"
+                  >✓ 已达目标</span
+                >
+                <span v-else class="progress-pct"
+                  >{{ Math.round(progressOf(entry).percent) }}%</span
+                >
+              </div>
+              <div class="progress-bar">
+                <div
+                  class="progress-bar-inner"
+                  :class="{ reached: progressOf(entry).reached }"
+                  :style="{
+                    width:
+                      (progressOf(entry).reached
+                        ? 100
+                        : progressOf(entry).percent) + '%',
+                  }"
+                ></div>
+              </div>
+            </template>
+            <template v-else>
+              <div class="progress-head">
+                <span class="progress-empty">未开始</span>
+                <span v-if="progressOf(entry).total" class="progress-pct"
+                  >0 / {{ progressOf(entry).total }} 集</span
+                >
+              </div>
+              <div class="progress-bar"></div>
+            </template>
+          </div>
         </td>
       </tr>
     </tbody>

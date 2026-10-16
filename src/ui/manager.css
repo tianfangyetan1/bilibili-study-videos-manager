@@ -22,6 +22,7 @@
 
 .panel-header h1 {
   font-size: 20px;
+  font-weight: 500;
   margin: 0;
   flex: 1;
 }
@@ -74,7 +75,7 @@
 
 .tab.active {
   color: #0085a6;
-  font-weight: 600;
+  font-weight: 500;
   background: rgba(0, 133, 166, 0.1);
 }
 
@@ -234,7 +235,7 @@ td {
 }
 
 th {
-  font-weight: 600;
+  font-weight: 500;
   color: #888;
   font-size: 13px;
 }
@@ -336,6 +337,7 @@ input[type='file'] {
 .settings-section h3 {
   margin: 0 0 6px;
   font-size: 15px;
+  font-weight: 500;
 }
 
 .panel-footer {
@@ -373,6 +375,276 @@ input[type='file'] {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+
+/* ---- 批量删除 ---- */
+.batch-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(0, 133, 166, 0.08);
+}
+
+.batch-info {
+  flex: 1;
+  font-weight: 500;
+}
+
+.col-check {
+  width: 44px;
+  text-align: center;
+}
+
+.col-check input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: #0085a6;
+  cursor: pointer;
+}
+
+/* ---- 列表进度格 ---- */
+.col-progress {
+  padding: 6px 8px;
+}
+
+.progress-cell {
+  position: relative;
+  padding: 8px 12px 8px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.progress-cell:hover,
+.progress-cell:focus-visible {
+  background: rgba(0, 0, 0, 0.04);
+  outline: none;
+}
+
+.progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.progress-pct {
+  color: #888;
+  font-size: 13px;
+}
+
+.progress-reached {
+  color: #67c23a;
+  font-size: 13px;
+}
+
+.progress-empty {
+  color: #888;
+}
+
+.progress-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.18);
+  overflow: hidden;
+}
+
+.progress-bar-inner {
+  height: 100%;
+  border-radius: 999px;
+  background: #0085a6;
+  transition: width 0.2s ease;
+}
+
+.progress-bar-inner.reached {
+  background: #67c23a;
+}
+
+.progress-bar-inner.empty {
+  width: 100%;
+  background: rgba(127, 127, 127, 0.3);
+}
+
+.progress-arrow {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #0085a6;
+  font-size: 20px;
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.progress-cell:hover .progress-arrow,
+.progress-cell:focus-visible .progress-arrow {
+  opacity: 1;
+}
+
+/* ---- 学习统计二级页 ---- */
+.stats-head {
+  margin: 0 0 18px;
+}
+
+.stats-title {
+  font-size: 17px;
+  font-weight: 500;
+  color: black;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.stats-title:hover {
+  color: #0085a6;
+}
+
+.stats-meta {
+  color: #888;
+  font-size: 13px;
+  margin-top: 6px;
+}
+
+.stats-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  color: #888;
+  font-size: 14px;
+}
+
+.stats-target input[type='number'] {
+  width: 90px;
+  color: black;
+}
+
+.stats-cards {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  margin: 0 0 24px;
+}
+
+.stat-card {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(127, 127, 127, 0.07);
+}
+
+.stat-label {
+  color: #888;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.stat-value {
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.stat-value.accent {
+  color: #0085a6;
+}
+
+.stats-section-title {
+  font-size: 15px;
+  font-weight: 500;
+  margin: 0 0 12px;
+}
+
+.seg-wrap {
+  position: relative;
+}
+
+.seg-bar {
+  position: relative;
+  height: 18px;
+  border-radius: 6px;
+  background: rgba(127, 127, 127, 0.15);
+  overflow: hidden;
+}
+
+.seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #4fa3d1;
+  cursor: pointer;
+}
+
+.seg.alt {
+  background: #2a7fb8;
+}
+
+/* 自绘的分段悬浮提示 */
+.seg-tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  z-index: 1;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(30, 30, 30, 0.92);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.seg-tip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top-color: rgba(30, 30, 30, 0.92);
+}
+
+.seg-foot {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0 24px;
+  color: #888;
+  font-size: 13px;
+}
+
+.day-table tr.rewatch td {
+  color: #aaa;
+}
+
+.day-table .edit-row td {
+  background: rgba(0, 133, 166, 0.05);
+}
+
+.edit-form {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.edit-form label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.edit-form input[type='number'] {
+  width: 80px;
+}
+
+.edit-form input[type='text'] {
+  width: 110px;
+  flex: 0 0 auto;
 }
 
 @media (prefers-reduced-motion: reduce) {

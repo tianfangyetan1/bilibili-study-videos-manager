@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { loadStudyUps, loadStudyVideos } from '../storage'
+import { loadStudyStats, loadStudyUps, loadStudyVideos } from '../storage'
 
 const emit = defineEmits<{
-  import: [videos: unknown[], ups: unknown[]]
+  import: [videos: unknown[], ups: unknown[], stats: unknown[]]
   clear: []
 }>()
 
@@ -12,7 +12,7 @@ const fileInput = ref<HTMLInputElement | null>(null)
 /** 把已保存的视频与 UP 主导出为 JSON 文件并触发下载。 */
 function exportAll() {
   const content = JSON.stringify(
-    { videos: loadStudyVideos(), ups: loadStudyUps() },
+    { videos: loadStudyVideos(), ups: loadStudyUps(), stats: loadStudyStats() },
     null,
     2,
   )
@@ -35,7 +35,8 @@ async function onFileChange() {
     if (parsed && typeof parsed === 'object') {
       const videoCandidates = Array.isArray(parsed.videos) ? parsed.videos : []
       const upCandidates = Array.isArray(parsed.ups) ? parsed.ups : []
-      emit('import', videoCandidates, upCandidates)
+      const statsCandidates = Array.isArray(parsed.stats) ? parsed.stats : []
+      emit('import', videoCandidates, upCandidates, statsCandidates)
       alert('已合并到草稿，点“应用”或“确定”后生效')
     } else {
       throw 0

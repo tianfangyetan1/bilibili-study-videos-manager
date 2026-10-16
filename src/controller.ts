@@ -6,6 +6,7 @@ import { isStudyVideo } from './dom-info'
 import { clickSubtitle } from './player/subtitle'
 import { ensureDanmaku, readDanmakuState } from './player/danmaku'
 import { ensureContinuous } from './player/continuous'
+import { startStatsRecorder } from './stats-recorder'
 
 /**
  * 进入视频页或切换分 P 时执行：首次进入时挂载剩余时长浮层（仅学习视频），
@@ -16,9 +17,10 @@ async function onEnterOrChangeP(reason: 'enter' | 'pchange' = 'enter') {
   const studyVideoEntry = getStudyVideoEntry()
   const studyCheck = () => isStudyVideo()
 
-  // 显示合集剩余时间
+  // 显示合集剩余时间 + 启动学习统计记录器
   if (studyVideoEntry && reason === 'enter') {
     mountInShadow(RemainingTime, remainingTimeStyle)
+    startStatsRecorder()
   }
 
   let count = 0

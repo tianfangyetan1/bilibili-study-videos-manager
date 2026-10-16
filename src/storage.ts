@@ -1,9 +1,10 @@
 import { GM_getValue, GM_setValue } from '$'
-import type { UpEntry, VideoEntry } from './types'
+import type { DayStat, UpEntry, VideoEntry, VideoStats } from './types'
 import { currentBaseUrl, normalizeUrl } from './page'
 
 const VIDEO_KEY = 'bili_study_video_list_v1'
 const UP_KEY = 'bili_study_up_list_v1'
+const STATS_KEY = 'bili_study_stats_v1'
 
 type KeyFn = (u: string) => string
 
@@ -170,4 +171,181 @@ export function getStudyVideoEntry(
  */
 export function isStudyVideoMarked(base = currentBaseUrl()): boolean {
   return !!getStudyVideoEntry(base)
+}
+
+/** 取本地日期主键 `YYYY-MM-DD`。 */
+export function todayKey(d = new Date()): string {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+/** 把任意值净化为有限非负数，无法解析时返回 0。 */
+function nonNegNumber(v: unknown): number {
+  const n = Number(v)
+  return Number.isFinite(n) && n > 0 ? n : 0
+}
+
+/**
+ * 归一化单天位置快照。
+ * @param raw 原始数据。
+ * @returns 净化后的 {@link DayStat}；缺少有效日期时返回 `null`。
+ */
+function normalizeDay(raw: unknown): DayStat | null {
+  if (!raw || typeof raw !== 'object') return null
+  const obj = raw as Record<string, unknown>
+  const date = String(obj.date || '').trim()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
+  return {
+    date,
+    episode: Math.max(0, Math.floor(nonNegNumber(obj.episode))),
+    positionSec: nonNegNumber(obj.positionSec),
+  }
+}
+
+/**
+ * 归一化单条视频统计：净化缓存元数据与每日快照，按日期去重升序。
+ * @param raw 原始数据。
+ * @param keyFn 计算 url 主键的函数。
+ * @returns 净化后的 {@link VideoStats}；无有效 url 时返回 `null`。
+ */
+function normalizeStatsEntry(raw: unknown, keyFn: KeyFn): VideoStats | null {
+  if (!raw || typeof raw !== 'object') return null
+  const obj = raw as Record<string, unknown>
+  const url = keyFn(String(obj.url || ''))
+  if (!url) return null
+
+  const dayMap = new Map<string, DayStat>()
+  const rawDays = Array.isArray(obj.days) ? obj.days : []
+  for (const item of rawDays) {
+    const day = normalizeDay(item)
+    if (day) dayMap.set(day.date, day) // 同日取后者
+  }
+  const days = Array.from(dayMap.values()).sort((a, b) =>
+    a.date.localeCompare(b.date),
+  )
+
+  return {
+    url,
+    totalDuration: nonNegNumber(obj.totalDuration),
+    episodeCount: Math.max(0, Math.floor(nonNegNumber(obj.episodeCount))),
+    days,
+  }
+}
+
+/**
+ * 归一化统计列表并按 url 去重（同 url 取后者）。
+ * @param list 原始列表，非数组时视为空。
+ * @param keyFn 计算 url 主键的函数，默认 {@link normalizeUrl}。
+ * @returns 去重后的统计数组。
+ */
+export function normalizeStats(list: unknown, keyFn?: KeyFn): VideoStats[] {
+  const keyOf = keyFn || ((u: string) => normalizeUrl(u))
+  const arr = Array.isArray(list) ? list : []
+  const map = new Map<string, VideoStats>()
+  for (const item of arr) {
+    const entry = normalizeStatsEntry(item, keyOf)
+    if (entry) map.set(entry.url, entry)
+  }
+  return Array.from(map.values())
+}
+
+/**
+ * 从 GM 存储读取并归一化学习统计列表。
+ * @returns 统计记录数组；解析失败时返回空数组。
+ */
+export function loadStudyStats(): VideoStats[] {
+  try {
+    const raw = GM_getValue(STATS_KEY, '[]')
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
+    return normalizeStats(parsed, normalizeUrl)
+  } catch {
+    return []
+  }
+}
+
+/**
+ * 归一化后把学习统计列表写回 GM 存储。
+ * @param list 待保存的统计数组。
+ */
+export function saveStudyStats(list: VideoStats[]) {
+  GM_setValue(STATS_KEY, JSON.stringify(normalizeStats(list, normalizeUrl)))
+}
+
+/**
+ * 查找指定页面对应的视频统计记录。
+ * @param base 页面 URL，默认取当前页面。
+ * @returns 命中的统计记录；未找到或出错时返回 `undefined`。
+ */
+export function getVideoStats(base = currentBaseUrl()): VideoStats | undefined {
+  try {
+    const key = normalizeUrl(base)
+    return loadStudyStats().find((item) => item.url === key)
+  } catch {
+    return undefined
+  }
+}
+
+/** 取或初始化某 url 的统计记录（不写回存储，返回引用 + 全量列表）。 */
+function ensureStatsEntry(list: VideoStats[], url: string): VideoStats {
+  let entry = list.find((item) => item.url === url)
+  if (!entry) {
+    entry = { url, totalDuration: 0, episodeCount: 0, days: [] }
+    list.push(entry)
+  }
+  return entry
+}
+
+/**
+ * 写/更新某视频缓存的合集总时长与集数（每次打开视频时刷新）。
+ * @param base 页面 URL。
+ * @param meta 总时长（秒）与集数。
+ */
+export function upsertCollectionMeta(
+  base: string,
+  meta: { totalDuration: number; episodeCount: number },
+) {
+  const url = normalizeUrl(base)
+  if (!url) return
+  const list = loadStudyStats()
+  const entry = ensureStatsEntry(list, url)
+  entry.totalDuration = nonNegNumber(meta.totalDuration)
+  entry.episodeCount = Math.max(0, Math.floor(nonNegNumber(meta.episodeCount)))
+  saveStudyStats(list)
+}
+
+/**
+ * 把某天的位置快照覆盖为最新值（"每天最后观看"语义）。
+ * @param base 页面 URL。
+ * @param snap 集数、位置秒数与日期（默认今天）。
+ */
+export function recordPosition(
+  base: string,
+  snap: { episode: number; positionSec: number; date?: string },
+) {
+  const url = normalizeUrl(base)
+  if (!url) return
+  const date = snap.date || todayKey()
+  const list = loadStudyStats()
+  const entry = ensureStatsEntry(list, url)
+  const day: DayStat = {
+    date,
+    episode: Math.max(0, Math.floor(nonNegNumber(snap.episode))),
+    positionSec: nonNegNumber(snap.positionSec),
+  }
+  const idx = entry.days.findIndex((d) => d.date === date)
+  if (idx >= 0) entry.days[idx] = day
+  else entry.days.push(day)
+  saveStudyStats(list)
+}
+
+/**
+ * 删除不在 `keepUrls` 内的统计记录（删除视频/清空时调用）。
+ * @param keepUrls 需保留的归一化 url 列表。
+ */
+export function pruneStats(keepUrls: string[]) {
+  const keep = new Set(keepUrls.map((u) => normalizeUrl(u)))
+  const list = loadStudyStats().filter((item) => keep.has(item.url))
+  saveStudyStats(list)
 }

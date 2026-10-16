@@ -5,6 +5,7 @@ import {
   loadStudyVideos,
   normalizeList,
   normalizeUpList,
+  pruneStats,
   saveStudyUps,
   saveStudyVideos,
 } from '../storage'
@@ -36,6 +37,8 @@ export function useManagerDraft() {
     saveStudyUps(draftUps.value)
     draftVideos.value = loadStudyVideos() // 回读归一化结果，保持草稿与存储一致
     draftUps.value = loadStudyUps()
+    // 视频被删除时一并清理其统计，避免孤儿数据残留
+    pruneStats(draftVideos.value.map((v) => v.url))
     savedSnapshot.value = snapshot()
   }
 
