@@ -14,8 +14,15 @@ const targetText = ref<string | number>('未设置')
 const progressText = ref('0.0')
 const progressPercent = ref(0)
 const barColor = ref('#00a1d6')
+const isWebFullscreen = ref(false)
 
 let timer: number | undefined
+let screenObserver: MutationObserver | undefined
+
+/** 判断当前是否处于 B 站「网页全屏」模式（body 上带 `webscreen-fix` class）。 */
+function checkWebFullscreen() {
+  isWebFullscreen.value = document.body.classList.contains('webscreen-fix')
+}
 
 /** 重新计算剩余时长等指标并刷新展示状态；计算失败时切到错误态。 */
 function updateDisplay() {
@@ -57,8 +64,18 @@ function poll() {
   }
 }
 
-onMounted(poll)
+onMounted(() => {
+  // 网页全屏时浮层会盖住播放器，监听 body class 切换显隐
+  checkWebFullscreen()
+  screenObserver = new MutationObserver(checkWebFullscreen)
+  screenObserver.observe(document.body, {
+    attributes: true,
+    attributeFilter: ['class'],
+  })
+  poll()
+})
 onUnmounted(() => {
+  screenObserver?.disconnect()
   if (timer !== undefined) {
     clearInterval(timer)
     clearTimeout(timer)
@@ -67,7 +84,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="remaining-time">
+  <div class="remaining-time" v-show="!isWebFullscreen">
     <template v-if="status === 'loading'">正在加载...</template>
     <template v-else-if="status === 'error'">
       当前页面不支持合集剩余时长显示。
